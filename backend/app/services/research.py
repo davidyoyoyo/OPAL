@@ -400,8 +400,13 @@ async def run_research(query: str, registry: SourceRegistry, *, search_query: st
     # AI may provide a concise topic for provider retrieval; deterministic
     # relevance screening always uses the user's original question below.
     request = SourceQuery(query=(search_query or query), limit=100)
+    async def bounded_search(adapter):
+        # A stalled provider must not hold the entire search open indefinitely.
+        # Providers can fail independently; successful sources are still kept.
+        return await asyncio.wait_for(adapter.search(request), timeout=20.0)
+
     results = await asyncio.gather(
-        *(adapter.search(request) for adapter in adapters),
+        *(bounded_search(adapter) for adapter in adapters),
         return_exceptions=True,
     )
 
