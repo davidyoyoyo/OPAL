@@ -16,7 +16,7 @@
       productRefGroup = A10000000000000000000004;
       projectDirPath = "";
       projectRoot = "";
-      targets = (A10000000000000000000005);
+      targets = (A10000000000000000000005, A1000000000000000000001C);
     };
     A10000000000000000000003 /* Main group */ = {
       isa = PBXGroup;
@@ -25,7 +25,7 @@
     };
     A10000000000000000000004 /* Products */ = {
       isa = PBXGroup;
-      children = (A10000000000000000000008);
+      children = (A10000000000000000000008, A10000000000000000000016);
       name = Products;
       sourceTree = "<group>";
     };
@@ -43,9 +43,15 @@
     };
     A10000000000000000000009 /* OPALApp.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OPALApp.swift; sourceTree = "<group>"; };
     A1000000000000000000000A /* ContentView.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+    A10000000000000000000016 /* OPAL iOS.app */ = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "OPAL iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
     A10000000000000000000008 /* OPAL.app */ = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OPAL.app; sourceTree = BUILT_PRODUCTS_DIR; };
     A1000000000000000000000B /* OPALApp.swift in Sources */ = { isa = PBXBuildFile; fileRef = A10000000000000000000009; };
+    A10000000000000000000017 /* OPALApp.swift in iOS Sources */ = { isa = PBXBuildFile; fileRef = A10000000000000000000009; };
+    A10000000000000000000018 /* ContentView.swift in iOS Sources */ = { isa = PBXBuildFile; fileRef = A1000000000000000000000A; };
     A1000000000000000000000C /* ContentView.swift in Sources */ = { isa = PBXBuildFile; fileRef = A1000000000000000000000A; };
+    A10000000000000000000019 /* iOS Sources phase */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000017, A10000000000000000000018); runOnlyForDeploymentPostprocessing = 0; };
+    A1000000000000000000001A /* iOS Frameworks phase */ = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+    A1000000000000000000001B /* iOS Resources phase */ = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
     A1000000000000000000000D /* Sources phase */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A1000000000000000000000B, A1000000000000000000000C); runOnlyForDeploymentPostprocessing = 0; };
     A1000000000000000000000E /* Frameworks phase */ = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
     A1000000000000000000000F /* Resources phase */ = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
@@ -60,6 +66,17 @@
       shellPath = /bin/bash;
       shellScript = "set -euo pipefail\nBACKEND_DIR=\"${SRCROOT}/../backend\"\nSYSTEM_PYTHON=\"${PYTHON:-$(command -v python3 || true)}\"\nif [ -z \"$SYSTEM_PYTHON\" ]; then\n  echo \"OPAL's first Xcode build needs Python 3 to package the private local engine.\"\n  exit 1\nfi\nBUILD_VENV=\"$BACKEND_DIR/.venv-packaging\"\nif [ ! -x \"$BUILD_VENV/bin/python\" ]; then\n  \"$SYSTEM_PYTHON\" -m venv \"$BUILD_VENV\"\nfi\nBUILD_PYTHON=\"$BUILD_VENV/bin/python\"\nif ! \"$BUILD_PYTHON\" -c \"import PyInstaller, fastapi, uvicorn\" >/dev/null 2>&1; then\n  \"$BUILD_PYTHON\" -m pip install --upgrade pip\n  \"$BUILD_PYTHON\" -m pip install -e \"$BACKEND_DIR[build]\"\nfi\ncd \"$BACKEND_DIR\"\n\"$BUILD_PYTHON\" -m PyInstaller \\\n  --noconfirm --clean --onedir --name opal-engine \\\n  --distpath \"$BACKEND_DIR/build/macos-dist\" \\\n  --workpath \"$BACKEND_DIR/build/pyinstaller\" \\\n  --specpath \"$BACKEND_DIR/build\" \\\n  --paths \"$BACKEND_DIR\" \\\n  --collect-all app \\\n  --collect-all fastapi \\\n  --collect-all starlette \\\n  --collect-all pydantic \\\n  --collect-all pydantic_core \\\n  --collect-all uvicorn \\\n  --collect-all openpyxl \\\n  --collect-all httpx \\\n  --collect-all sqlalchemy \\\n  --collect-all psycopg \\\n  opal_engine_entry.py\nRESOURCES_DIR=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nmkdir -p \"$RESOURCES_DIR\"\nrm -rf \"$RESOURCES_DIR/opal-engine\"\ncp -R \"$BACKEND_DIR/build/macos-dist/opal-engine\" \"$RESOURCES_DIR/opal-engine\"\n";
     };
+    A1000000000000000000001C /* OPAL iOS target */ = {
+      isa = PBXNativeTarget;
+      buildConfigurationList = A1000000000000000000001D;
+      buildPhases = (A10000000000000000000019, A1000000000000000000001A, A1000000000000000000001B);
+      buildRules = ();
+      dependencies = ();
+      name = "OPAL iOS";
+      productName = "OPAL iOS";
+      productReference = A10000000000000000000016;
+      productType = "com.apple.product-type.application";
+    };
     A10000000000000000000005 /* OPAL target */ = {
       isa = PBXNativeTarget;
       buildConfigurationList = A10000000000000000000010;
@@ -73,6 +90,9 @@
     };
     A10000000000000000000002 /* Project configs */ = { isa = XCConfigurationList; buildConfigurations = (A10000000000000000000011, A10000000000000000000012); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
     A10000000000000000000010 /* Target configs */ = { isa = XCConfigurationList; buildConfigurations = (A10000000000000000000013, A10000000000000000000014); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+    A1000000000000000000001D /* iOS target configs */ = { isa = XCConfigurationList; buildConfigurations = (A1000000000000000000001E, A1000000000000000000001F); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+    A1000000000000000000001E /* iOS Debug */ = { isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_OPAL_API_BASE_URL = ""; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity"; IPHONEOS_DEPLOYMENT_TARGET = 17.0; PRODUCT_BUNDLE_IDENTIFIER = com.davidyoyoyo.opal.ios; PRODUCT_NAME = "OPAL iOS"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+    A1000000000000000000001F /* iOS Release */ = { isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_OPAL_API_BASE_URL = ""; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity"; IPHONEOS_DEPLOYMENT_TARGET = 17.0; PRODUCT_BUNDLE_IDENTIFIER = com.davidyoyoyo.opal.ios; PRODUCT_NAME = "OPAL iOS"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release; };
     A10000000000000000000011 /* Project Debug */ = { isa = XCBuildConfiguration; buildSettings = { MACOSX_DEPLOYMENT_TARGET = 14.0; SDKROOT = macosx; SWIFT_VERSION = 5.0; }; name = Debug; };
     A10000000000000000000012 /* Project Release */ = { isa = XCBuildConfiguration; buildSettings = { MACOSX_DEPLOYMENT_TARGET = 14.0; SDKROOT = macosx; SWIFT_VERSION = 5.0; }; name = Release; };
     A10000000000000000000013 /* Target Debug */ = { isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity"; INFOPLIST_KEY_NSHighResolutionCapable = YES; MACOSX_DEPLOYMENT_TARGET = 14.0; PRODUCT_BUNDLE_IDENTIFIER = com.davidyoyoyo.opal; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; }; name = Debug; };
