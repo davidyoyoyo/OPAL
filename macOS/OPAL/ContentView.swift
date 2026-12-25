@@ -109,10 +109,14 @@ private struct ResearchPayload {
     let sources: [SourceRow]
     let findings: [FindingRow]
     let discussions: [DiscussionRow]
+    let opinions: [OpinionRow]
+    let surveys: [SurveyRow]
     let sourceFailures: [String]
     let counts: [String: Int]
     let surveyMessage: String
     let discussionNote: String
+    let aiStatus: String
+    let opinionReviewNote: String
 
     init(data: Data) throws {
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -161,6 +165,39 @@ private struct ResearchPayload {
                 stance: value(item, "stance")
             )
         }
+        self.opinions = rows("opinions").map { item in
+            OpinionRow(
+                id: value(item, "evidence_id").isEmpty ? UUID().uuidString : value(item, "evidence_id"),
+                sourceTitle: value(item, "source_title"),
+                sourceURL: value(item, "source_url"),
+                text: value(item, "text"),
+                stance: value(item, "stance"),
+                target: value(item, "target"),
+                confidence: (item["confidence"] as? NSNumber)?.doubleValue,
+                evidenceUnit: value(item, "evidence_unit"),
+                personCountStatus: value(item, "person_count_status"),
+                context: value(item, "context")
+            )
+        }
+        self.surveys = rows("survey_results").map { item in
+            SurveyRow(
+                id: UUID().uuidString,
+                study: value(item, "study_title"),
+                question: value(item, "question"),
+                population: value(item, "population"),
+                geography: value(item, "geography"),
+                fieldDates: value(item, "field_dates"),
+                sampleSize: (item["sample_size"] as? NSNumber)?.intValue,
+                answer: value(item, "answer_option"),
+                stance: value(item, "stance"),
+                responseCount: (item["response_count"] as? NSNumber)?.intValue,
+                reportedPercentage: (item["reported_percentage"] as? NSNumber)?.doubleValue,
+                calculatedPercentage: (item["calculated_percentage"] as? NSNumber)?.doubleValue,
+                baseN: (item["base_n"] as? NSNumber)?.intValue,
+                sourceURL: value(item, "source_url"),
+                methodNotes: value(item, "method_notes")
+            )
+        }
 
         var failures: [String] = []
         for key in ["source_failures", "survey_source_failures", "discussion_source_failures"] {
@@ -185,6 +222,10 @@ private struct ResearchPayload {
         self.surveyMessage = survey["message"] as? String ?? "No survey summary was returned."
         let discussion = root["discussion_analysis"] as? [String: Any] ?? [:]
         self.discussionNote = discussion["note"] as? String ?? "Discussion classification was not returned."
+        let ai = root["ai_processing"] as? [String: Any] ?? [:]
+        self.aiStatus = ai["status"] as? String ?? "unknown"
+        let review = root["source_opinion_review"] as? [String: Any] ?? [:]
+        self.opinionReviewNote = review["note"] as? String ?? "No opinion review details were returned."
     }
 }
 
@@ -213,6 +254,37 @@ private struct DiscussionRow: Identifiable {
     let text: String
     let url: String
     let stance: String
+}
+
+private struct OpinionRow: Identifiable {
+    let id: String
+    let sourceTitle: String
+    let sourceURL: String
+    let text: String
+    let stance: String
+    let target: String
+    let confidence: Double?
+    let evidenceUnit: String
+    let personCountStatus: String
+    let context: String
+}
+
+private struct SurveyRow: Identifiable {
+    let id: String
+    let study: String
+    let question: String
+    let population: String
+    let geography: String
+    let fieldDates: String
+    let sampleSize: Int?
+    let answer: String
+    let stance: String
+    let responseCount: Int?
+    let reportedPercentage: Double?
+    let calculatedPercentage: Double?
+    let baseN: Int?
+    let sourceURL: String
+    let methodNotes: String
 }
 
 struct ContentView: View {
@@ -584,6 +656,48 @@ struct ContentView: View {
                 metricCard("Opinion statements", value: result.counts["opinion_statements"])
             }
 
+            if !result.opinions.isEmpty {
+                resultSection("Opinion evidence", count: result.opinions.count) {
+                    ForEach(result.opinions) { opinion in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(opinion.stance.isEmpty ? "Opinion identified" : opinion.stance.replacingOccurrences(of: "_", with: " ").capitalized)
+                                    .font(.system(size: 11, weight: .semibold))
+                                Spacer()
+                                if let confidence = opinion.confidence {
+                                    Text("\(Int(confidence * 100))% confidence")
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(muted)
+                                }
+                            }
+                            Text("“\(opinion.text)”")
+                                .font(.system(size: 12))
+                            if !opinion.target.isEmpty {
+                                Text("Topic: \(opinion.target)")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(muted)
+                            }
+                            if !opinion.context.isEmpty {
+                                Text(opinion.context)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(muted)
+                            }
+                            Text("Evidence: \(opinion.evidenceUnit) · Person count: \(opinion.personCountStatus)")
+                                .font(.system(size: 9))
+                                .foregroundStyle(muted)
+                            if let url = URL(string: opinion.sourceURL), !opinion.sourceURL.isEmpty {
+                                Link(opinion.sourceTitle.isEmpty ? "Open source" : opinion.sourceTitle, destination: url)
+                                    .font(.system(size: 10, weight: .medium))
+                            }
+                        }
+                        .padding(.vertical, 8)
+                    }
+                    Text(result.opinionReviewNote)
+                        .font(.system(size: 10))
+                        .foregroundStyle(muted)
+                }
+            }
+
             if !result.findings.isEmpty {
                 resultSection("Supporting research", count: result.findings.count) {
                     ForEach(result.findings) { finding in
@@ -663,11 +777,54 @@ struct ContentView: View {
                     .foregroundStyle(muted)
             }
 
-            resultSection("Survey measurements", count: 0) {
-                Text(result.surveyMessage)
-                    .font(.system(size: 11))
-                    .foregroundStyle(muted)
+            resultSection("Survey measurements", count: result.surveys.count) {
+                if result.surveys.isEmpty {
+                    Text(result.surveyMessage)
+                        .font(.system(size: 11))
+                        .foregroundStyle(muted)
+                } else {
+                    ForEach(result.surveys) { survey in
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(survey.study.isEmpty ? "Survey result" : survey.study)
+                                .font(.system(size: 12, weight: .semibold))
+                            Text(survey.question)
+                                .font(.system(size: 11))
+                            Text([survey.population, survey.geography, survey.fieldDates].filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(.system(size: 10))
+                                .foregroundStyle(muted)
+                            HStack {
+                                Text(survey.answer.isEmpty ? survey.stance : survey.answer)
+                                    .font(.system(size: 11, weight: .medium))
+                                Spacer()
+                                if let percentage = survey.reportedPercentage ?? survey.calculatedPercentage {
+                                    Text(String(format: "%.1f%%", percentage))
+                                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                                } else if let count = survey.responseCount {
+                                    Text("\(count) responses")
+                                        .font(.system(size: 11, weight: .semibold))
+                                }
+                            }
+                            Text("Base n: \(survey.baseN.map(String.init) ?? "not reported") · Sample size: \(survey.sampleSize.map(String.init) ?? "not reported")")
+                                .font(.system(size: 9))
+                                .foregroundStyle(muted)
+                            if !survey.methodNotes.isEmpty {
+                                Text(survey.methodNotes)
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(muted)
+                            }
+                            if let url = URL(string: survey.sourceURL), !survey.sourceURL.isEmpty {
+                                Link("Open survey source", destination: url)
+                                    .font(.system(size: 10, weight: .medium))
+                            }
+                        }
+                        .padding(.vertical, 7)
+                    }
+                }
             }
+
+            Text("AI processing: \(result.aiStatus.replacingOccurrences(of: "_", with: " "))")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(muted)
 
             if !result.sourceFailures.isEmpty {
                 resultSection("Source warnings", count: result.sourceFailures.count) {
