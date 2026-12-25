@@ -9,15 +9,15 @@ private enum ResearchMode: String, CaseIterable, Identifiable {
 
     var detail: String {
         switch self {
-        case .quick: "A focused scan of the most promising sources."
-        case .deep: "A broader, multi-stage search with more evidence checks."
+        case .quick: "A smaller, faster scan of scholarly sources and public discussions."
+        case .deep: "A broader search with larger source samples and more AI evidence reviews."
         }
     }
 
     var estimate: String {
         switch self {
-        case .quick: "Usually under 2 minutes"
-        case .deep: "Target: 5–10 minutes"
+        case .quick: "Up to 20 scholarly records per source"
+        case .deep: "Up to 100 scholarly records per source"
         }
     }
 }
@@ -52,12 +52,12 @@ enum EngineAPI {
         return payload?["status"] as? String == "ok"
     }
 
-    static func runResearch(question: String) async throws -> Data {
+    static func runResearch(question: String, mode: String) async throws -> Data {
         var request = URLRequest(url: baseURL.appendingPathComponent("research"))
         request.httpMethod = "POST"
         request.timeoutInterval = 660
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["question": question])
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["question": question, "mode": mode])
         return try await perform(request)
     }
 
@@ -948,7 +948,7 @@ struct ContentView: View {
             guard EngineAPI.isConfigured else { throw EngineError.remoteNotConfigured }
             #endif
             engineConnected = true
-            let data = try await EngineAPI.runResearch(question: trimmedQuestion)
+            let data = try await EngineAPI.runResearch(question: trimmedQuestion, mode: mode.rawValue.lowercased())
             research = try ResearchPayload(data: data)
             engineConnected = true
             engineMessage = "The local Python research engine is responding."
