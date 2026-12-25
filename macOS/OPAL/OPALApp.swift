@@ -34,7 +34,7 @@ final class EngineRuntime {
 
         let child = Process()
         var childEnvironment = ProcessInfo.processInfo.environment
-        if let aiSettings = try? AISettingsKeychain.load(), let aiSettings, aiSettings.isValid {
+        if let aiSettings = try? AISettingsKeychain.load(), aiSettings.isValid {
             childEnvironment["OPAL_AI_PROVIDER"] = "cloudflare_workers_ai"
             childEnvironment["CLOUDFLARE_ACCOUNT_ID"] = aiSettings.accountID
             childEnvironment["CLOUDFLARE_API_TOKEN"] = aiSettings.apiToken
