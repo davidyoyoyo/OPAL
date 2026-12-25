@@ -74,3 +74,44 @@ def test_discussion_chart_is_built_only_from_supplied_counts():
     workbook = load_workbook(BytesIO(build_report_workbook(payload)))
     assert len(workbook["Overview"]._charts) == 1
     assert workbook["Discussion sample"]["B2"].value == 6
+
+
+
+def test_workbook_groups_domains_and_exports_raw_discussion_posts():
+    payload = {
+        "query": "What do people think about oat milk?",
+        "sources": [
+            {
+                "source_id": "s1",
+                "title": "Oat milk article",
+                "url": "https://news.example.org/oat-milk",
+                "opinion_status": "no_opinion_found",
+            },
+            {
+                "source_id": "s2",
+                "title": "Another oat milk article",
+                "url": "https://news.example.org/oat-milk-2",
+                "opinion_status": "opinion_found",
+            },
+        ],
+        "discussion_results": [{
+            "id": "post-1",
+            "platform": "Bluesky",
+            "text": "I prefer oat milk.",
+            "source_url": "https://bsky.app/profile/example/post/1",
+            "relevant": True,
+            "stance": "support",
+            "analysis_confidence": 0.9,
+        }],
+    }
+    workbook = load_workbook(BytesIO(build_report_workbook(payload)), data_only=True)
+
+    domains = workbook["Source domains"]
+    assert domains.max_row == 2
+    assert domains["A2"].value == "news.example.org"
+    assert domains["B2"].value == 2
+    assert domains["C2"].value == 1
+
+    posts = workbook["Discussion posts"]
+    assert posts["D2"].value == "I prefer oat milk."
+    assert posts["G2"].value == "support"
