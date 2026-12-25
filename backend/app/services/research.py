@@ -373,7 +373,7 @@ def find_duplicate_candidates(items: list[RawSourceItem]) -> list[dict]:
     return candidates
 
 
-async def run_research(query: str, registry: SourceRegistry, *, search_query: str | None = None) -> dict:
+async def run_research(query: str, registry: SourceRegistry, *, search_query: str | None = None, limit: int = 100) -> dict:
     adapters = registry.get_all()
     if not adapters:
         return {
@@ -399,7 +399,7 @@ async def run_research(query: str, registry: SourceRegistry, *, search_query: st
 
     # AI may provide a concise topic for provider retrieval; deterministic
     # relevance screening always uses the user's original question below.
-    request = SourceQuery(query=(search_query or query), limit=100)
+    request = SourceQuery(query=(search_query or query), limit=max(1, min(limit, 100)))
     async def bounded_search(adapter):
         # A stalled provider must not hold the entire search open indefinitely.
         # Providers can fail independently; successful sources are still kept.
