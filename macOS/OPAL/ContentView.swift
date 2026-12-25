@@ -115,6 +115,7 @@ private struct ResearchPayload {
     let counts: [String: Int]
     let surveyMessage: String
     let discussionNote: String
+    let coverageNote: String
     let aiStatus: String
     let opinionReviewNote: String
 
@@ -222,6 +223,8 @@ private struct ResearchPayload {
         }
         self.counts = parsedCounts
 
+        let metadata = root["metadata"] as? [String: Any] ?? [:]
+        self.coverageNote = metadata["coverage_note"] as? String ?? ""
         let survey = root["survey_data_status"] as? [String: Any] ?? [:]
         self.surveyMessage = survey["message"] as? String ?? "No survey summary was returned."
         let discussion = root["discussion_analysis"] as? [String: Any] ?? [:]
@@ -662,6 +665,12 @@ struct ContentView: View {
                 metricCard("Topic-relevant", value: result.counts["topic_relevant_sources"])
                 metricCard("Opinion sources", value: result.counts["sources_with_opinions"])
                 metricCard("Opinion statements", value: result.counts["opinion_statements"])
+            }
+            if !result.coverageNote.isEmpty {
+                Text(result.coverageNote)
+                    .font(.system(size: 10))
+                    .foregroundStyle(muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if !result.opinions.isEmpty {
