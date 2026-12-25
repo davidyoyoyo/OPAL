@@ -1,4 +1,6 @@
 import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
 
 private enum ResearchMode: String, CaseIterable, Identifiable {
     case quick = "Quick"
@@ -21,10 +23,190 @@ private enum ResearchMode: String, CaseIterable, Identifiable {
     }
 }
 
+private enum EngineAPI {
+    static let baseURL = URL(string: "http://127.0.0.1:8000")!
+
+    static func checkHealth() async throws -> Bool {
+        var request = URLRequest(url: baseURL.appendingPathComponent("health"))
+        request.httpMethod = "GET"
+        request.timeoutInterval = 5
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            return false
+        }
+        let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        return payload?["status"] as? String == "ok"
+    }
+
+    static func runResearch(question: String) async throws -> Data {
+        var request = URLRequest(url: baseURL.appendingPathComponent("research"))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 660
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["question": question])
+        return try await perform(request)
+    }
+
+    static func exportReport(rawResearchData: Data) async throws -> Data {
+        let reportObject = try JSONSerialization.jsonObject(with: rawResearchData)
+        let body = try JSONSerialization.data(withJSONObject: ["report": reportObject])
+        var request = URLRequest(url: baseURL.appendingPathComponent("reports/export"))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 60
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+        return try await perform(request)
+    }
+
+    private static func perform(_ request: URLRequest) async throws -> Data {
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw EngineError.invalidResponse
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            let detail = payload?["detail"] as? String
+            throw EngineError.server(detail ?? "The research engine returned HTTP \(http.statusCode).")
+        }
+        return data
+    }
+}
+
+private enum EngineError: LocalizedError {
+    case invalidResponse
+    case server(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidResponse:
+            return "The local engine returned an invalid response."
+        case .server(let message):
+            return message
+        }
+    }
+}
+
+private struct ResearchPayload {
+    let rawData: Data
+    let status: String
+    let sources: [SourceRow]
+    let findings: [FindingRow]
+    let discussions: [DiscussionRow]
+    let sourceFailures: [String]
+    let counts: [String: Int]
+    let surveyMessage: String
+    let discussionNote: String
+
+    init(data: Data) throws {
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw EngineError.invalidResponse
+        }
+
+        func rows(_ key: String) -> [[String: Any]] {
+            root[key] as? [[String: Any]] ?? []
+        }
+
+        func value(_ dictionary: [String: Any], _ key: String) -> String {
+            if let string = dictionary[key] as? String { return string }
+            if let number = dictionary[key] as? NSNumber { return number.stringValue }
+            return ""
+        }
+
+        self.rawData = data
+        self.status = value(root, "status").isEmpty ? "unknown" : value(root, "status")
+        self.sources = rows("sources").map { item in
+            SourceRow(
+                id: value(item, "source_id").isEmpty ? value(item, "url") : value(item, "source_id"),
+                title: value(item, "title"),
+                url: value(item, "url"),
+                sourceType: value(item, "source_type"),
+                relevance: value(item, "topic_relevance"),
+                opinionStatus: value(item, "opinion_status"),
+                abstract: value(item, "abstract")
+            )
+        }
+        self.findings = rows("findings").map { item in
+            FindingRow(
+                id: value(item, "id").isEmpty ? UUID().uuidString : value(item, "id"),
+                title: value(item, "title"),
+                summary: value(item, "summary"),
+                sourceTitle: value(item, "source_title"),
+                sourceURL: value(item, "source_url"),
+                evidenceType: value(item, "evidence_type")
+            )
+        }
+        self.discussions = rows("discussion_results").map { item in
+            DiscussionRow(
+                id: value(item, "id").isEmpty ? UUID().uuidString : value(item, "id"),
+                platform: value(item, "platform"),
+                text: value(item, "text"),
+                url: value(item, "source_url"),
+                stance: value(item, "stance")
+            )
+        }
+
+        var failures: [String] = []
+        for key in ["source_failures", "survey_source_failures", "discussion_source_failures"] {
+            for item in rows(key) {
+                let source = value(item, "source")
+                let error = value(item, "error")
+                failures.append(error.isEmpty ? source : "\(source): \(error)")
+            }
+        }
+        self.sourceFailures = failures
+
+        let rawCounts = root["report_counts"] as? [String: Any] ?? [:]
+        var parsedCounts: [String: Int] = [:]
+        for key in ["sources_discovered", "sources_reviewed", "topic_relevant_sources", "sources_with_opinions", "opinion_statements"] {
+            if let number = rawCounts[key] as? NSNumber {
+                parsedCounts[key] = number.intValue
+            }
+        }
+        self.counts = parsedCounts
+
+        let survey = root["survey_data_status"] as? [String: Any] ?? [:]
+        self.surveyMessage = survey["message"] as? String ?? "No survey summary was returned."
+        let discussion = root["discussion_analysis"] as? [String: Any] ?? [:]
+        self.discussionNote = discussion["note"] as? String ?? "Discussion classification was not returned."
+    }
+}
+
+private struct SourceRow: Identifiable {
+    let id: String
+    let title: String
+    let url: String
+    let sourceType: String
+    let relevance: String
+    let opinionStatus: String
+    let abstract: String
+}
+
+private struct FindingRow: Identifiable {
+    let id: String
+    let title: String
+    let summary: String
+    let sourceTitle: String
+    let sourceURL: String
+    let evidenceType: String
+}
+
+private struct DiscussionRow: Identifiable {
+    let id: String
+    let platform: String
+    let text: String
+    let url: String
+    let stance: String
+}
+
 struct ContentView: View {
     @State private var question = ""
     @State private var mode: ResearchMode = .deep
-    @State private var showingSetupNote = false
+    @State private var engineConnected = false
+    @State private var isSearching = false
+    @State private var isExporting = false
+    @State private var engineMessage = "Checking local engine…"
+    @State private var requestError: String?
+    @State private var research: ResearchPayload?
 
     private let ink = Color(red: 0.12, green: 0.16, blue: 0.22)
     private let muted = Color(red: 0.43, green: 0.48, blue: 0.55)
@@ -33,14 +215,14 @@ struct ContentView: View {
     var body: some View {
         HStack(spacing: 0) {
             sidebar
-            mainPanel
+            ScrollView {
+                mainPanel
+            }
         }
         .background(Color(red: 0.965, green: 0.972, blue: 0.982))
         .foregroundStyle(ink)
-        .alert("Research engine setup", isPresented: $showingSetupNote) {
-            Button("OK", role: .cancel) { }
-        } message: {
-            Text("The native interface is in place. Next, we'll connect it to OPAL's local Python research engine so searches run for real.")
+        .task {
+            await refreshEngineStatus()
         }
     }
 
@@ -77,14 +259,22 @@ struct ContentView: View {
                     .tracking(1.2)
                     .foregroundStyle(muted)
                 HStack(spacing: 8) {
-                    Circle().fill(Color.orange).frame(width: 7, height: 7)
-                    Text("Not connected yet")
+                    Circle()
+                        .fill(engineConnected ? Color.green : Color.orange)
+                        .frame(width: 7, height: 7)
+                    Text(engineConnected ? "Connected" : "Not connected")
                         .font(.system(size: 12, weight: .medium))
                 }
-                Text("Your research stays on this Mac, while source data is retrieved from external providers.")
+                Text(engineConnected ? "The local Python research engine is responding." : engineMessage)
                     .font(.system(size: 11))
                     .foregroundStyle(muted)
                     .fixedSize(horizontal: false, vertical: true)
+                Button("Check connection") {
+                    Task { await refreshEngineStatus() }
+                }
+                .font(.system(size: 11, weight: .semibold))
+                .buttonStyle(.plain)
+                .foregroundStyle(accent)
             }
             .padding(13)
             .background(.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
@@ -180,51 +370,287 @@ struct ContentView: View {
                         modeCard(option)
                     }
                 }
+                Text("Quick and Deep currently use the same backend search. Separate depth settings are a follow-up engine task.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(muted)
             }
 
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(mode.estimate)
+                    Text(isSearching ? "Research is running…" : mode.estimate)
                         .font(.system(size: 12, weight: .semibold))
-                    Text("An engineering target, not a guaranteed completion time.")
+                    Text("Search times depend on the connected sources and their response times.")
                         .font(.system(size: 10))
                         .foregroundStyle(muted)
                 }
                 Spacer()
                 Button {
-                    showingSetupNote = true
+                    Task { await startResearch() }
                 } label: {
                     HStack(spacing: 9) {
-                        Text("Start research")
-                        Image(systemName: "arrow.right")
+                        if isSearching {
+                            ProgressView().controlSize(.small).tint(.white)
+                        } else {
+                            Text("Start research")
+                            Image(systemName: "arrow.right")
+                        }
                     }
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 12)
-                    .background(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? muted : accent,
+                    .background(canStartResearch ? accent : muted,
                                 in: RoundedRectangle(cornerRadius: 9))
                 }
                 .buttonStyle(.plain)
-                .disabled(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(!canStartResearch)
             }
             .padding(.top, 22)
 
-            Spacer(minLength: 25)
+            if let requestError {
+                Label(requestError, systemImage: "exclamationmark.triangle")
+                    .font(.system(size: 12))
+                    .foregroundStyle(.red)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.red.opacity(0.06), in: RoundedRectangle(cornerRadius: 9))
+                    .padding(.top, 14)
+            }
+
+            if let research {
+                resultsPanel(research)
+                    .padding(.top, 28)
+            }
 
             HStack(spacing: 9) {
                 Image(systemName: "info.circle")
-                Text("Survey measurements, public discussions and supporting research will always be reported as separate evidence types.")
+                Text("Survey measurements, public discussions and supporting research are reported as separate evidence types.")
             }
             .font(.system(size: 11))
             .foregroundStyle(muted)
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 10))
+            .padding(.top, 25)
         }
         .padding(34)
         .frame(maxWidth: 920, alignment: .leading)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    private var canStartResearch: Bool {
+        !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSearching
+    }
+
+    private func resultsPanel(_ result: ResearchPayload) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("RESEARCH RESULTS")
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.3)
+                        .foregroundStyle(muted)
+                    Text(result.status.replacingOccurrences(of: "_", with: " ").capitalized)
+                        .font(.system(size: 21, weight: .semibold, design: .rounded))
+                }
+                Spacer()
+                Button {
+                    Task { await exportReport(result) }
+                } label: {
+                    HStack(spacing: 7) {
+                        if isExporting { ProgressView().controlSize(.small) }
+                        else { Image(systemName: "tablecells") }
+                        Text("Export Excel")
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 8))
+                }
+                .buttonStyle(.plain)
+                .disabled(isExporting)
+            }
+
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 10)], spacing: 10) {
+                metricCard("Sources discovered", value: result.counts["sources_discovered"])
+                metricCard("Topic-relevant", value: result.counts["topic_relevant_sources"])
+                metricCard("Opinion sources", value: result.counts["sources_with_opinions"])
+                metricCard("Opinion statements", value: result.counts["opinion_statements"])
+            }
+
+            if !result.findings.isEmpty {
+                resultSection("Supporting research", count: result.findings.count) {
+                    ForEach(result.findings) { finding in
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(finding.sourceTitle.isEmpty ? finding.title : finding.sourceTitle)
+                                .font(.system(size: 13, weight: .semibold))
+                            Text(finding.summary)
+                                .font(.system(size: 12))
+                                .foregroundStyle(muted)
+                            if let url = URL(string: finding.sourceURL), !finding.sourceURL.isEmpty {
+                                Link("Open source", destination: url)
+                                    .font(.system(size: 11, weight: .medium))
+                            }
+                        }
+                        .padding(.vertical, 8)
+                    }
+                }
+            }
+
+            resultSection("Sources reviewed", count: result.sources.count) {
+                ForEach(result.sources.prefix(40)) { source in
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(alignment: .firstTextBaseline) {
+                            if let url = URL(string: source.url), !source.url.isEmpty {
+                                Link(source.title.isEmpty ? source.url : source.title, destination: url)
+                                    .font(.system(size: 12, weight: .semibold))
+                            } else {
+                                Text(source.title.isEmpty ? "Untitled source" : source.title)
+                                    .font(.system(size: 12, weight: .semibold))
+                            }
+                            Spacer()
+                            Text(source.opinionStatus.replacingOccurrences(of: "_", with: " "))
+                                .font(.system(size: 9, weight: .medium))
+                                .foregroundStyle(muted)
+                        }
+                        Text("\(source.sourceType) · \(source.relevance.replacingOccurrences(of: "_", with: " "))")
+                            .font(.system(size: 10))
+                            .foregroundStyle(muted)
+                        if !source.abstract.isEmpty {
+                            Text(source.abstract)
+                                .font(.system(size: 11))
+                                .foregroundStyle(muted)
+                                .lineLimit(4)
+                        }
+                    }
+                    .padding(.vertical, 7)
+                }
+                if result.sources.count > 40 {
+                    Text("Showing 40 of \(result.sources.count) source records. The Excel export contains the full report payload.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(muted)
+                }
+            }
+
+            resultSection("Public discussion posts", count: result.discussions.count) {
+                ForEach(result.discussions.prefix(30)) { post in
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack {
+                            Text(post.platform.isEmpty ? "Public post" : post.platform)
+                                .font(.system(size: 11, weight: .semibold))
+                            Spacer()
+                            Text(post.stance.isEmpty ? "Not classified" : post.stance)
+                                .font(.system(size: 10))
+                                .foregroundStyle(muted)
+                        }
+                        Text(post.text)
+                            .font(.system(size: 12))
+                        if let url = URL(string: post.url), !post.url.isEmpty {
+                            Link("View post", destination: url)
+                                .font(.system(size: 10, weight: .medium))
+                        }
+                    }
+                    .padding(.vertical, 7)
+                }
+                Text(result.discussionNote)
+                    .font(.system(size: 10))
+                    .foregroundStyle(muted)
+            }
+
+            resultSection("Survey measurements", count: 0) {
+                Text(result.surveyMessage)
+                    .font(.system(size: 11))
+                    .foregroundStyle(muted)
+            }
+
+            if !result.sourceFailures.isEmpty {
+                resultSection("Source warnings", count: result.sourceFailures.count) {
+                    ForEach(Array(result.sourceFailures.enumerated()), id: \.offset) { _, failure in
+                        Text(failure)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.orange)
+                    }
+                }
+            }
+        }
+        .padding(18)
+        .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 14))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14).stroke(ink.opacity(0.08), lineWidth: 1)
+        }
+    }
+
+    private func metricCard(_ title: String, value: Int?) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(value.map(String.init) ?? "—")
+                .font(.system(size: 22, weight: .semibold, design: .rounded))
+            Text(title)
+                .font(.system(size: 10))
+                .foregroundStyle(muted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(Color(red: 0.965, green: 0.972, blue: 0.982), in: RoundedRectangle(cornerRadius: 9))
+    }
+
+    private func resultSection<Content: View>(_ title: String, count: Int, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text(title).font(.system(size: 13, weight: .semibold))
+                Spacer()
+                Text(String(count)).font(.system(size: 10, weight: .medium)).foregroundStyle(muted)
+            }
+            content()
+        }
+        .padding(.top, 5)
+    }
+
+    private func refreshEngineStatus() async {
+        do {
+            let connected = try await EngineAPI.checkHealth()
+            engineConnected = connected
+            engineMessage = connected ? "The local Python research engine is responding." : "The engine returned an unexpected health response."
+        } catch {
+            engineConnected = false
+            engineMessage = "Start the Python backend in Terminal, then check again."
+        }
+    }
+
+    private func startResearch() async {
+        let trimmedQuestion = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedQuestion.isEmpty, !isSearching else { return }
+
+        isSearching = true
+        requestError = nil
+        research = nil
+        do {
+            let data = try await EngineAPI.runResearch(question: trimmedQuestion)
+            research = try ResearchPayload(data: data)
+            engineConnected = true
+            engineMessage = "The local Python research engine is responding."
+        } catch {
+            requestError = error.localizedDescription
+            await refreshEngineStatus()
+        }
+        isSearching = false
+    }
+
+    private func exportReport(_ result: ResearchPayload) async {
+        isExporting = true
+        requestError = nil
+        do {
+            let data = try await EngineAPI.exportReport(rawResearchData: result.rawData)
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = "opal-research-report.xlsx"
+            panel.allowedContentTypes = [UTType(filenameExtension: "xlsx") ?? .data]
+            panel.canCreateDirectories = true
+            if panel.runModal() == .OK, let url = panel.url {
+                try data.write(to: url, options: .atomic)
+            }
+        } catch {
+            requestError = "Excel export failed: \(error.localizedDescription)"
+        }
+        isExporting = false
     }
 
     private func exampleQuestion(_ title: String) -> some View {
