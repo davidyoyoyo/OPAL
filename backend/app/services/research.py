@@ -1,6 +1,7 @@
 import asyncio
 import html
 import re
+from urllib.parse import urlparse
 
 from app.models.evidence import SourceLocation, StudyRecord
 from app.sources.base import RawSourceItem, SourceQuery
@@ -434,10 +435,18 @@ async def run_research(query: str, registry: SourceRegistry, *, search_query: st
             "source_id": source_id,
             "title": item.title,
             "url": item.url,
-            "domain": "",
+            "domain": (
+                str(item.raw_metadata.get("domain") or "").strip()
+                or (urlparse(item.url).hostname or "").removeprefix("www.")
+            ),
             "source_type": item.provider,
             "published_at": item.publication_year,
             "review_status": "metadata_screened",
+            "content_status": item.raw_metadata.get("content_status") or ("abstract" if item.abstract else "metadata_only"),
+            "access_status": "open_access" if item.raw_metadata.get("is_oa") else "unknown",
+            "license": item.raw_metadata.get("license") or item.raw_metadata.get("oa_license") or "",
+            "pdf_url": item.raw_metadata.get("pdf_url") or "",
+            "raw_metadata": item.raw_metadata,
             "topic_relevance": "relevant" if topical else "not_relevant",
             "opinion_status": (
                 "awaiting_content_review" if topical and item.abstract
