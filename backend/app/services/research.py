@@ -395,7 +395,11 @@ async def run_research(query: str, registry: SourceRegistry, *, search_query: st
             "published_at": item.publication_year,
             "review_status": "metadata_screened",
             "topic_relevance": "relevant" if topical else "not_relevant",
-            "opinion_status": "awaiting_content_review" if topical else "not_topic_relevant",
+            "opinion_status": (
+                "awaiting_content_review" if topical and item.abstract
+                else ("no_abstract_available" if topical else "not_topic_relevant")
+            ),
+            "abstract": item.abstract,
             "notes": (
                 "Metadata matches the requested subject; actual opinion evidence has not yet been verified."
                 if topical else
