@@ -93,6 +93,28 @@ def is_prevalence_question(query: str) -> bool:
     ))
 
 
+def is_topic_relevant(query: str, item: RawSourceItem) -> bool:
+    """Check subject overlap separately from whether a source answers the question.
+
+    For a prevalence question, a paper about pizza dough can be topically relevant
+    to pizza while still containing no evidence about whether people like pizza.
+    """
+    query_terms = _normalized_terms(query)
+    if is_prevalence_question(query):
+        query_terms -= _OPINION_WORDS | {
+            "people", "person", "consumers", "consumer", "adults", "respondents",
+            "how", "many", "much", "common", "widespread", "percentage",
+            "percent", "share", "proportion", "number",
+        }
+    else:
+        query_terms -= {"how", "many", "much", "people", "person"}
+    if not query_terms:
+        return False
+
+    source_terms = _normalized_terms(item.title) | _normalized_terms(item.abstract or "")
+    return len(_topic_aliases(query_terms) & source_terms) >= min(1, len(query_terms))
+
+
 def classify_relevance(query: str, item: RawSourceItem) -> str | None:
     """Return direct_answer, explanatory_context, or None using question intent.
 
@@ -352,6 +374,36 @@ async def run_research(query: str, registry: SourceRegistry, *, search_query: st
             continue
         candidate_records.extend(result)
 
+    # Keep a ledger of every discovered record. Topical relevance and
+    # question-answer relevance are different: a pizza manufacturing paper
+    # is worth recording as considered, but it does not answer who likes pizza.
+    source_ledger = []
+    for item in candidate_records:
+        topical = is_topic_relevant(query, item)
+        role = classify_relevance(query, item)
+        source_id = (
+            f"{item.provider}:{item.provider_record_id}"
+            if item.provider_record_id
+            else (item.doi or item.url)
+        )
+        source_ledger.append({
+            "source_id": source_id,
+            "title": item.title,
+            "url": item.url,
+            "domain": "",
+            "source_type": item.provider,
+            "published_at": item.publication_year,
+            "review_status": "metadata_screened",
+            "topic_relevance": "relevant" if topical else "not_relevant",
+            "opinion_status": "awaiting_content_review" if topical else "not_topic_relevant",
+            "notes": (
+                "Metadata matches the requested subject; actual opinion evidence has not yet been verified."
+                if topical else
+                "The title/abstract did not match the requested subject closely enough."
+            ),
+            "question_evidence_role": role,
+        })
+
     relevance_by_title: dict[str, str] = {}
     for item in candidate_records:
         role = classify_relevance(query, item)
@@ -393,4 +445,14 @@ async def run_research(query: str, registry: SourceRegistry, *, search_query: st
         "raw_records_found": len(candidate_records),
         "unique_studies": len(studies),
         "abstracts_with_evidence": len(findings),
+        "sources": source_ledger,
+        "report_counts": {
+            "sources_discovered": len(candidate_records),
+            "sources_reviewed": len(candidate_records),
+            "topic_relevant_sources": sum(1 for item in source_ledger if item["topic_relevance"] == "relevant"),
+            "sources_with_opinions": 0,
+            "opinion_statements": 0,
+            "distinct_people_known": None,
+        },
+        "opinions": [],
     }
