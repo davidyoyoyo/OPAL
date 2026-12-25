@@ -49,10 +49,21 @@
     A1000000000000000000000D /* Sources phase */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A1000000000000000000000B, A1000000000000000000000C); runOnlyForDeploymentPostprocessing = 0; };
     A1000000000000000000000E /* Frameworks phase */ = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
     A1000000000000000000000F /* Resources phase */ = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+    A10000000000000000000015 /* Bundle OPAL Python engine */ = {
+      isa = PBXShellScriptBuildPhase;
+      buildActionMask = 2147483647;
+      files = ();
+      inputPaths = ();
+      name = "Bundle OPAL Python engine";
+      outputPaths = ();
+      runOnlyForDeploymentPostprocessing = 0;
+      shellPath = /bin/bash;
+      shellScript = "set -euo pipefail\nBACKEND_DIR=\"${SRCROOT}/../backend\"\nPYTHON_BIN=\"${PYTHON:-$(command -v python3 || true)}\"\nif [ -z \"$PYTHON_BIN\" ]; then\n  echo \"OPAL needs Python 3 on the build machine to package its local engine.\"\n  exit 1\nfi\nif ! \"$PYTHON_BIN\" -c \"import PyInstaller\" >/dev/null 2>&1; then\n  echo \"PyInstaller is missing. From the backend folder, run: python3 -m pip install -e '.[build]'\"\n  exit 1\nfi\ncd \"$BACKEND_DIR\"\n\"$PYTHON_BIN\" -m PyInstaller \\\n  --noconfirm --clean --onedir --name opal-engine \\\n  --distpath \"$BACKEND_DIR/build/macos-dist\" \\\n  --workpath \"$BACKEND_DIR/build/pyinstaller\" \\\n  --specpath \"$BACKEND_DIR/build\" \\\n  --paths \"$BACKEND_DIR\" \\\n  --collect-all app \\\n  --collect-all fastapi \\\n  --collect-all starlette \\\n  --collect-all pydantic \\\n  --collect-all pydantic_core \\\n  --collect-all uvicorn \\\n  --collect-all openpyxl \\\n  --collect-all httpx \\\n  --collect-all sqlalchemy \\\n  --collect-all psycopg \\\n  opal_engine_entry.py\nRESOURCES_DIR=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\nmkdir -p \"$RESOURCES_DIR\"\nrm -rf \"$RESOURCES_DIR/opal-engine\"\ncp -R \"$BACKEND_DIR/build/macos-dist/opal-engine\" \"$RESOURCES_DIR/opal-engine\"\n";
+    };
     A10000000000000000000005 /* OPAL target */ = {
       isa = PBXNativeTarget;
       buildConfigurationList = A10000000000000000000010;
-      buildPhases = (A1000000000000000000000D, A1000000000000000000000E, A1000000000000000000000F);
+      buildPhases = (A1000000000000000000000D, A1000000000000000000000E, A1000000000000000000000F, A10000000000000000000015);
       buildRules = ();
       dependencies = ();
       name = OPAL;
