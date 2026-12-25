@@ -16,7 +16,5 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Install engine packager
-        run: python3 -m pip install -e "./backend[build]"
       - name: Build OPAL for macOS
         run: xcodebuild -project macOS/OPAL.xcodeproj -scheme OPAL -sdk macosx -configuration Debug CODE_SIGNING_ALLOWED=NO build
