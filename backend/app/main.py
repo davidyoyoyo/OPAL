@@ -248,7 +248,7 @@ async def _review_source_abstracts(question: str, sources: list[dict], ai_servic
         "status": "completed" if reviewed and not failed else ("partial_failure" if reviewed else "failed"),
         "abstracts_reviewed": reviewed,
         "abstracts_failed": failed,
-        "abstract_review_limit": 20,
+        "abstract_review_limit": abstract_review_limit,
         "opinion_sources_found": len(opinion_source_ids),
         "opinion_statements_found": len(opinions),
         "note": (
