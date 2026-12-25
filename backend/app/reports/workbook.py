@@ -59,7 +59,7 @@ def build_report_workbook(report: dict[str, Any]) -> bytes:
 
     query = _text(report.get("query"))
     meta = report.get("metadata") or {}
-    counts = report.get("counts") or {}
+    counts = report.get("counts") or report.get("report_counts") or {}
 
     summary.append(["OPAL research report", ""])
     summary.append(["Research question", query])
@@ -131,7 +131,10 @@ def build_report_workbook(report: dict[str, Any]) -> bytes:
             _text(item.get("source_url")), _text(item.get("method_notes")),
         ])
 
-    distributions = report.get("discussion_distribution") or []
+    distributions = report.get("discussion_distribution")
+    if distributions is None:
+        distributions = (report.get("discussion_analysis") or {}).get("stance_distribution", [])
+    distributions = distributions or []
     discussion = _sheet(wb, "Discussion sample", [
         "Stance", "Post count", "Percentage", "Dataset definition",
     ])
