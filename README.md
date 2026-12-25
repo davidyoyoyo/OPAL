@@ -8,6 +8,8 @@ OPAL is an account-free opinion research platform. A visitor asks a question, OP
 
 The frontend is connected to the Python research API. Scholarly discovery uses Crossref, official-statistics discovery uses Eurostat, and public discussion search uses Bluesky's public search endpoint. A separate survey-source registry and strict question-level survey schema are in place, but no compatible survey repository is registered yet; measured public-opinion percentages therefore remain unavailable until the Eurobarometer aggregate files are validated and integrated.
 
+The backend now also keeps a source-review ledger that separates topical matches from sources containing actual opinion evidence. When an AI provider is configured, it reviews up to 20 topic-relevant abstracts per search and retains only high-confidence opinion classifications with quotes verified against the retrieved abstract. The `POST /reports/export` endpoint produces an XLSX evidence ledger with source-domain summaries, detailed source records, opinion excerpts, raw public discussion posts, survey distributions and separate discussion-sample charts. Full-text article retrieval and a larger web/news discovery layer are still future engine work.
+
 ## Technology
 
 - **Frontend:** Next.js, React and TypeScript
