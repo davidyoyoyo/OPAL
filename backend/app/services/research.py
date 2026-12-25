@@ -477,8 +477,12 @@ async def run_research(query: str, registry: SourceRegistry, *, search_query: st
         )
     duplicate_candidates = find_duplicate_candidates(relevant_records)
 
+    search_status = (
+        "completed" if relevant_records and not failures
+        else ("partial_failure" if relevant_records or failures else "no_results")
+    )
     return {
-        "status": "completed" if relevant_records else "no_results",
+        "status": search_status,
         "query": query,
         "studies": [{**study.model_dump(mode="json"), "evidence_role": next((relevance_by_title.get(item.title) for item in relevant_records if item.title == study.title), None)} for study in studies],
         "findings": findings,
