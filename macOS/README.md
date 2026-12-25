@@ -1,18 +1,31 @@
 # OPAL for macOS
 
-This directory contains the native macOS application. The existing Next.js website and Python API remain in the repository unchanged.
+This directory contains the native macOS application. The existing Next.js website and Python API remain in the repository.
 
 ## Architecture
 
-- **Native client:** SwiftUI, opened and built with Xcode.
-- **Research engine:** the existing Python/FastAPI backend in `../backend`.
-- **Communication:** local HTTP on loopback only; the app will talk to the engine on this Mac.
-- **Local data:** a small local database/cache with explicit size limits. The Common Crawl archive and other large indexes remain remote.
+- **Native client:** SwiftUI.
+- **Research engine:** the Python/FastAPI backend in `../backend`, packaged into the app as a private executable.
+- **Communication:** local HTTP on `127.0.0.1:8000`; no public server is required.
+- **Lifecycle:** OPAL starts its bundled engine when the app opens, waits for its health endpoint, and stops the process it started when the app quits. If a compatible OPAL engine is already listening, the app reuses it and does not terminate a process it did not start.
 
-## Open in Xcode
+## Build the app in Xcode
 
-Open `OPAL.xcodeproj` in Xcode, select the OPAL scheme, choose **My Mac**, and run.
+The build machine needs Xcode and Python 3.11 or newer. PyInstaller is a build-time dependency only; people using the packaged OPAL app do not need to install Python or start a terminal process.
 
-## Current implementation stage
+From the repository root, install the one-time packaging dependency:
 
-The first milestone is the native application shell and its research workflow UI. Search execution, engine lifecycle management, persistence, and packaging will be integrated in subsequent steps. The UI must not display fabricated search results or imply that a search ran before the engine is connected.
+```bash
+python3 -m pip install -e "./backend[build]"
+```
+
+Then open `macOS/OPAL.xcodeproj`, select the OPAL scheme and **My Mac**, and run or archive the app. An Xcode build phase packages the backend into `OPAL.app/Contents/Resources/opal-engine`.
+
+The app will show a clear error if that bundled executable is missing. It does not silently fall back to asking the user to start Python manually.
+
+## Current limitations
+
+- The app currently sends searches to the local `/research` endpoint.
+- Quick and Deep still use the same search pipeline.
+- The backend's source coverage and full-text retrieval are still being expanded.
+- The local engine currently uses port 8000. If another unrelated service occupies that port, OPAL cannot start its own engine there yet.
