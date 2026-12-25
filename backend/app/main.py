@@ -3,6 +3,8 @@ import logging
 from collections import Counter
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
+from io import BytesIO
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -21,6 +23,7 @@ from app.sources.providers.eurostat import EurostatAdapter
 from app.sources.providers.bluesky import BlueskyAdapter
 from app.ai.schemas import AIInterpretationError
 from app.ai.service import create_ai_service_from_env
+from app.reports.workbook import build_report_workbook
 
 
 logger = logging.getLogger(__name__)
@@ -47,6 +50,10 @@ class ResearchRequest(BaseModel):
 class EvidenceInterpretationRequest(BaseModel):
     text: str = Field(min_length=20, max_length=8000)
     source_context: dict = Field(default_factory=dict)
+
+
+class ReportExportRequest(BaseModel):
+    report: dict = Field(default_factory=dict)
 
 
 def _configured_ai_service():
@@ -279,6 +286,22 @@ async def research(request: ResearchRequest) -> dict:
         result["ai_processing"]["synthesis"] = "no_abstracts_to_synthesize"
 
     return result
+
+
+@app.post("/reports/export")
+async def export_report(request: ReportExportRequest):
+    """Export a completed research result as a traceable XLSX evidence ledger."""
+    try:
+        content = build_report_workbook(request.report)
+    except Exception as exc:
+        logger.exception("Could not build research workbook")
+        raise HTTPException(status_code=422, detail="The supplied research result could not be exported.") from exc
+
+    return StreamingResponse(
+        BytesIO(content),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="opal-research-report.xlsx"'},
+    )
 
 
 @app.post("/ai/interpret-question")
