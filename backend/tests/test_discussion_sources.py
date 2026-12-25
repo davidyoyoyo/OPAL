@@ -54,7 +54,7 @@ def test_bluesky_parser_normalizes_public_posts_without_author_identity():
     items = BlueskyAdapter.parse_posts(payload)
     assert len(items) == 1
     assert items[0].text == "JoJo is fantastic"
-    assert items[0].source_url.endswith("/abc123")
+    assert str(items[0].source_url).endswith("/abc123")
     assert "Private Display Name" not in items[0].model_dump_json()
 
 
