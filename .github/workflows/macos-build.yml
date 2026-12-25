@@ -1,0 +1,20 @@
+name: macOS app build
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "macOS/**"
+      - ".github/workflows/macos-build.yml"
+  pull_request:
+    paths:
+      - "macOS/**"
+      - ".github/workflows/macos-build.yml"
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build OPAL for macOS
+        run: xcodebuild -project macOS/OPAL.xcodeproj -scheme OPAL -sdk macosx -configuration Debug CODE_SIGNING_ALLOWED=NO build
