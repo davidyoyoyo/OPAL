@@ -33,11 +33,14 @@ This prevents the same paper mirrored across several websites from being counted
 
 ## Current scope
 
-The engine has three separate evidence families:
+The engine has four separate evidence families:
 
 - **Scholarly sources:** Crossref provides publication metadata. Its search calls are serialized, cached for 30 minutes and retried with backoff after 429/5xx responses.
+- **News discovery:** GDELT DOC 2.0 returns recent article metadata and URLs from its rolling three-month news index. OPAL caps each request at 100 results. This connector does not download article bodies or treat headlines as opinions.
 - **Official statistics:** Eurostat discovers statistical datasets. The current connector does not extract question-level opinion results.
 - **Public discussions:** Bluesky searches a bounded set of public posts for the user's topic. This is expressed online opinion, not a representative survey.
+
+Each source search has a 20-second timeout so one unresponsive provider cannot hold up the entire research request. Successful providers are retained when another provider fails. AI is optional for retrieval: without AI credentials, OPAL still returns raw source metadata, public posts, and a reportable evidence ledger, but does not label opinions or calculate discussion stance percentages.
 
 No question-level survey adapter is registered yet. The measured-opinions section therefore remains empty rather than inventing percentages. Eurobarometer aggregate XLSX files are the leading candidate, but each dataset's licence and workbook structure must be validated before integration.
 
@@ -100,6 +103,13 @@ All provider calls are made by the backend; API keys must never be placed in fro
 - Almost all bibliographic metadata is reusable; abstracts may remain copyrighted by publishers/authors.
 - Set `OPAL_CROSSREF_MAILTO` to a real monitored contact email to identify OPAL as a polite-pool client. OPAL remains conservative even when using that pool.
 
+### GDELT news
+
+- Uses the public GDELT DOC 2.0 article-list endpoint; no API key is required.
+- The API's article list supports up to 250 records per request, but OPAL currently caps requests at 100 and searches a rolling three-month window.
+- GDELT supplies article metadata and URLs, not article text. These records are news leads only. OPAL must retrieve and review content separately, subject to site access rules and reuse permissions.
+- News coverage is not a survey and an article mentioning a topic is not evidence that its author or readers hold a particular opinion.
+
 ### Bluesky
 
 - Public search is accessed without an API key through the documented public AppView endpoint.
@@ -110,7 +120,7 @@ All provider calls are made by the backend; API keys must never be placed in fro
 
 ### AI processing
 
-Set `OPAL_AI_PROVIDER=cloudflare_workers_ai`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `OPAL_AI_MODEL` in the backend process environment. AI creates the research plan and classifies bounded discussion batches. Python validates IDs and performs sample arithmetic. If AI is not configured, OPAL still retrieves posts but does not invent stance labels or percentages.
+Set `OPAL_AI_PROVIDER=cloudflare_workers_ai`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `OPAL_AI_MODEL` in the backend process environment. AI creates the research plan and classifies bounded discussion batches. Python validates IDs and performs sample arithmetic. If AI is not configured, OPAL still retrieves sources and posts but does not invent stance labels or percentages.
 
 ### Not enabled
 
