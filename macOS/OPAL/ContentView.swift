@@ -1,5 +1,4 @@
 import SwiftUI
-import AppKit
 import UniformTypeIdentifiers
 
 private enum ResearchMode: String, CaseIterable, Identifiable {
@@ -24,7 +23,22 @@ private enum ResearchMode: String, CaseIterable, Identifiable {
 }
 
 enum EngineAPI {
+    #if os(macOS)
     static let baseURL = URL(string: "http://127.0.0.1:8000")!
+    static var isConfigured: Bool { true }
+    #else
+    static var configuredBaseURL: URL? {
+        guard let raw = Bundle.main.object(forInfoDictionaryKey: "OPAL_API_BASE_URL") as? String,
+              let url = URL(string: raw),
+              url.scheme?.lowercased() == "https",
+              url.host != nil else { return nil }
+        return url
+    }
+    static var baseURL: URL {
+        configuredBaseURL ?? URL(string: "https://api-not-configured.invalid")!
+    }
+    static var isConfigured: Bool { configuredBaseURL != nil }
+    #endif
 
     static func checkHealth() async throws -> Bool {
         var request = URLRequest(url: baseURL.appendingPathComponent("health"))
@@ -75,6 +89,7 @@ enum EngineAPI {
 private enum EngineError: LocalizedError {
     case invalidResponse
     case server(String)
+    case remoteNotConfigured
 
     var errorDescription: String? {
         switch self {
@@ -82,6 +97,8 @@ private enum EngineError: LocalizedError {
             return "The local engine returned an invalid response."
         case .server(let message):
             return message
+        case .remoteNotConfigured:
+            return "The iOS app needs an OPAL HTTPS research service. The Mac app runs the engine locally; the iOS service will be connected when the backend is deployed."
         }
     }
 }
@@ -199,6 +216,7 @@ private struct DiscussionRow: Identifiable {
 }
 
 struct ContentView: View {
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var question = ""
     @State private var mode: ResearchMode = .deep
     @State private var engineConnected = false
@@ -207,20 +225,37 @@ struct ContentView: View {
     @State private var engineMessage = "Checking local engine…"
     @State private var requestError: String?
     @State private var research: ResearchPayload?
+    @State private var exportDocument: ExcelReportDocument?
+    @State private var showingFileExporter = false
 
     private let ink = Color(red: 0.12, green: 0.16, blue: 0.22)
     private let muted = Color(red: 0.43, green: 0.48, blue: 0.55)
     private let accent = Color(red: 0.20, green: 0.40, blue: 0.76)
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar
-            ScrollView {
-                mainPanel
+        Group {
+            if horizontalSizeClass == .compact {
+                ScrollView { mainPanel }
+            } else {
+                HStack(spacing: 0) {
+                    sidebar
+                    ScrollView { mainPanel }
+                }
             }
         }
         .background(Color(red: 0.965, green: 0.972, blue: 0.982))
         .foregroundStyle(ink)
+        .fileExporter(
+            isPresented: $showingFileExporter,
+            document: exportDocument,
+            contentType: UTType(filenameExtension: "xlsx") ?? .data,
+            defaultFilename: "opal-research-report"
+        ) { result in
+            if case .failure(let error) = result {
+                requestError = "Excel export failed: \(error.localizedDescription)"
+            }
+            exportDocument = nil
+        }
         .task {
             await startEngineAutomatically()
         }
@@ -302,27 +337,45 @@ struct ContentView: View {
 
     private var mainPanel: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
+            if horizontalSizeClass == .compact {
+                VStack(alignment: .leading, spacing: 10) {
                     Text("RESEARCH WORKSPACE")
                         .font(.system(size: 10, weight: .bold))
                         .tracking(1.5)
                         .foregroundStyle(muted)
                     Text("Start with a question.")
                         .font(.system(size: 27, weight: .semibold, design: .rounded))
+                    HStack(spacing: 7) {
+                        Image(systemName: "lock.shield")
+                        Text("Private · No account")
+                    }
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(muted)
                 }
-                Spacer()
-                HStack(spacing: 7) {
-                    Image(systemName: "lock.shield")
-                    Text("Private · No account")
+                .padding(.bottom, 22)
+            } else {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("RESEARCH WORKSPACE")
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1.5)
+                            .foregroundStyle(muted)
+                        Text("Start with a question.")
+                            .font(.system(size: 27, weight: .semibold, design: .rounded))
+                    }
+                    Spacer()
+                    HStack(spacing: 7) {
+                        Image(systemName: "lock.shield")
+                        Text("Private · No account")
+                    }
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(muted)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 8)
+                    .background(.white, in: Capsule())
                 }
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(muted)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 8)
-                .background(.white, in: Capsule())
+                .padding(.bottom, 28)
             }
-            .padding(.bottom, 28)
 
             VStack(alignment: .leading, spacing: 13) {
                 Text("WHAT DO YOU WANT TO UNDERSTAND?")
@@ -365,9 +418,17 @@ struct ContentView: View {
                     .foregroundStyle(muted)
                     .padding(.top, 25)
 
-                HStack(spacing: 12) {
-                    ForEach(ResearchMode.allCases) { option in
-                        modeCard(option)
+                if horizontalSizeClass == .compact {
+                    VStack(spacing: 10) {
+                        ForEach(ResearchMode.allCases) { option in
+                            modeCard(option)
+                        }
+                    }
+                } else {
+                    HStack(spacing: 12) {
+                        ForEach(ResearchMode.allCases) { option in
+                            modeCard(option)
+                        }
                     }
                 }
                 Text("Quick and Deep currently use the same backend search. Separate depth settings are a follow-up engine task.")
@@ -433,7 +494,7 @@ struct ContentView: View {
             .background(.white.opacity(0.8), in: RoundedRectangle(cornerRadius: 10))
             .padding(.top, 25)
         }
-        .padding(34)
+        .padding(horizontalSizeClass == .compact ? 18 : 34)
         .frame(maxWidth: 920, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
@@ -606,6 +667,7 @@ struct ContentView: View {
     }
 
     private func startEngineAutomatically() async {
+        #if os(macOS)
         engineMessage = "Starting the local research engine…"
         do {
             try await EngineRuntime.shared.ensureRunning()
@@ -616,9 +678,18 @@ struct ContentView: View {
             engineMessage = error.localizedDescription
             requestError = error.localizedDescription
         }
+        #else
+        guard EngineAPI.isConfigured else {
+            engineConnected = false
+            engineMessage = "iOS app ready. A secure OPAL research service must be connected."
+            return
+        }
+        await refreshEngineStatus()
+        #endif
     }
 
     private func refreshEngineStatus() async {
+        #if os(macOS)
         do {
             try await EngineRuntime.shared.ensureRunning()
             engineConnected = true
@@ -627,6 +698,20 @@ struct ContentView: View {
             engineConnected = false
             engineMessage = error.localizedDescription
         }
+        #else
+        guard EngineAPI.isConfigured else {
+            engineConnected = false
+            engineMessage = "No OPAL HTTPS service is configured for this iPhone."
+            return
+        }
+        do {
+            engineConnected = try await EngineAPI.checkHealth()
+            engineMessage = engineConnected ? "Connected to the OPAL research service." : "The OPAL service did not respond."
+        } catch {
+            engineConnected = false
+            engineMessage = error.localizedDescription
+        }
+        #endif
     }
 
     private func startResearch() async {
@@ -637,7 +722,11 @@ struct ContentView: View {
         requestError = nil
         research = nil
         do {
+            #if os(macOS)
             try await EngineRuntime.shared.ensureRunning()
+            #else
+            guard EngineAPI.isConfigured else { throw EngineError.remoteNotConfigured }
+            #endif
             engineConnected = true
             let data = try await EngineAPI.runResearch(question: trimmedQuestion)
             research = try ResearchPayload(data: data)
@@ -655,13 +744,8 @@ struct ContentView: View {
         requestError = nil
         do {
             let data = try await EngineAPI.exportReport(rawResearchData: result.rawData)
-            let panel = NSSavePanel()
-            panel.nameFieldStringValue = "opal-research-report.xlsx"
-            panel.allowedContentTypes = [UTType(filenameExtension: "xlsx") ?? .data]
-            panel.canCreateDirectories = true
-            if panel.runModal() == .OK, let url = panel.url {
-                try data.write(to: url, options: .atomic)
-            }
+            exportDocument = ExcelReportDocument(data: data)
+            showingFileExporter = true
         } catch {
             requestError = "Excel export failed: \(error.localizedDescription)"
         }
@@ -717,5 +801,23 @@ struct ContentView: View {
             }
         }
         .buttonStyle(.plain)
+    }
+}
+
+
+private struct ExcelReportDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [UTType(filenameExtension: "xlsx") ?? .data] }
+    let data: Data
+
+    init(data: Data) {
+        self.data = data
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        data = configuration.file.regularFileContents ?? Data()
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
     }
 }
