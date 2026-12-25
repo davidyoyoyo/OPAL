@@ -222,7 +222,7 @@ struct ContentView: View {
         .background(Color(red: 0.965, green: 0.972, blue: 0.982))
         .foregroundStyle(ink)
         .task {
-            await refreshEngineStatus()
+            await startEngineAutomatically()
         }
     }
 
@@ -605,14 +605,27 @@ struct ContentView: View {
         .padding(.top, 5)
     }
 
-    private func refreshEngineStatus() async {
+    private func startEngineAutomatically() async {
+        engineMessage = "Starting the local research engine…"
         do {
-            let connected = try await EngineAPI.checkHealth()
-            engineConnected = connected
-            engineMessage = connected ? "The local Python research engine is responding." : "The engine returned an unexpected health response."
+            try await EngineRuntime.shared.ensureRunning()
+            engineConnected = true
+            engineMessage = "The local Python research engine is ready."
         } catch {
             engineConnected = false
-            engineMessage = "Start the Python backend in Terminal, then check again."
+            engineMessage = error.localizedDescription
+            requestError = error.localizedDescription
+        }
+    }
+
+    private func refreshEngineStatus() async {
+        do {
+            try await EngineRuntime.shared.ensureRunning()
+            engineConnected = true
+            engineMessage = "The local Python research engine is ready."
+        } catch {
+            engineConnected = false
+            engineMessage = error.localizedDescription
         }
     }
 
@@ -624,6 +637,8 @@ struct ContentView: View {
         requestError = nil
         research = nil
         do {
+            try await EngineRuntime.shared.ensureRunning()
+            engineConnected = true
             let data = try await EngineAPI.runResearch(question: trimmedQuestion)
             research = try ResearchPayload(data: data)
             engineConnected = true
