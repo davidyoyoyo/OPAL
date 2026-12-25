@@ -565,8 +565,8 @@ struct ContentView: View {
 
             if !result.sourceFailures.isEmpty {
                 resultSection("Source warnings", count: result.sourceFailures.count) {
-                    ForEach(Array(result.sourceFailures.enumerated()), id: \.offset) { _, failure in
-                        Text(failure)
+                    ForEach(Array(result.sourceFailures.enumerated()), id: \.offset) { item in
+                        Text(item.element)
                             .font(.system(size: 11))
                             .foregroundStyle(.orange)
                     }
@@ -582,7 +582,7 @@ struct ContentView: View {
 
     private func metricCard(_ title: String, value: Int?) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(value.map(String.init) ?? "—")
+            Text(value.map { String($0) } ?? "—")
                 .font(.system(size: 22, weight: .semibold, design: .rounded))
             Text(title)
                 .font(.system(size: 10))
