@@ -95,11 +95,7 @@ struct AISettingsView: View {
                 Section("Cloudflare Workers AI") {
                     TextField("Account ID", text: $accountID)
                     SecureField("API token", text: $apiToken)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
                     TextField("Model ID", text: $model)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
                 }
 
                 Section {
