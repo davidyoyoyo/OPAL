@@ -384,6 +384,16 @@ async def run_research(query: str, registry: SourceRegistry, *, search_query: st
             "survey_results": [],
             "duplicate_candidates": [],
             "sources_searched": [],
+            "sources": [],
+            "opinions": [],
+            "report_counts": {
+                "sources_discovered": 0,
+                "sources_reviewed": 0,
+                "topic_relevant_sources": 0,
+                "sources_with_opinions": 0,
+                "opinion_statements": 0,
+                "distinct_people_known": None,
+            },
         }
 
     # AI may provide a concise topic for provider retrieval; deterministic
