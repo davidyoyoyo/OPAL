@@ -33,6 +33,19 @@ final class EngineRuntime {
         }
 
         let child = Process()
+        var childEnvironment = ProcessInfo.processInfo.environment
+        if let aiSettings = try? AISettingsKeychain.load(), let aiSettings, aiSettings.isValid {
+            childEnvironment["OPAL_AI_PROVIDER"] = "cloudflare_workers_ai"
+            childEnvironment["CLOUDFLARE_ACCOUNT_ID"] = aiSettings.accountID
+            childEnvironment["CLOUDFLARE_API_TOKEN"] = aiSettings.apiToken
+            childEnvironment["OPAL_AI_MODEL"] = aiSettings.model
+        } else {
+            childEnvironment.removeValue(forKey: "OPAL_AI_PROVIDER")
+            childEnvironment.removeValue(forKey: "CLOUDFLARE_ACCOUNT_ID")
+            childEnvironment.removeValue(forKey: "CLOUDFLARE_API_TOKEN")
+            childEnvironment.removeValue(forKey: "OPAL_AI_MODEL")
+        }
+        child.environment = childEnvironment
         child.executableURL = executableURL
         child.currentDirectoryURL = executableURL.deletingLastPathComponent()
         child.standardOutput = FileHandle.nullDevice
@@ -51,9 +64,21 @@ final class EngineRuntime {
         }
     }
 
+    func restartWithCurrentSettings() async throws {
+        if startedByThisApp {
+            stop()
+        } else if (try? await EngineAPI.checkHealth()) == true {
+            throw EngineRuntimeError.externalEngineAlreadyRunning
+        }
+        try await ensureRunning()
+    }
+
     func stop() {
-        guard startedByThisApp, let process, process.isRunning else { return }
-        process.terminate()
+        guard startedByThisApp, let process else { return }
+        if process.isRunning {
+            process.terminate()
+            process.waitUntilExit()
+        }
         self.process = nil
         startedByThisApp = false
     }
@@ -73,6 +98,7 @@ private enum EngineRuntimeError: LocalizedError {
     case missingEngine
     case exited
     case startupTimeout
+    case externalEngineAlreadyRunning
 
     var errorDescription: String? {
         switch self {
@@ -84,6 +110,8 @@ private enum EngineRuntimeError: LocalizedError {
             "The OPAL research engine stopped before it became ready."
         case .startupTimeout:
             "The OPAL research engine did not become ready within 30 seconds."
+        case .externalEngineAlreadyRunning:
+            "Another OPAL engine is already running. Close that instance and try again so OPAL can apply its saved AI settings."
         }
     }
 }
