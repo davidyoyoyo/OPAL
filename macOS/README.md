@@ -13,13 +13,9 @@ This directory contains the native macOS application. The existing Next.js websi
 
 The build machine needs Xcode and Python 3.11 or newer. PyInstaller is a build-time dependency only; people using the packaged OPAL app do not need to install Python or start a terminal process.
 
-From the repository root, install the one-time packaging dependency:
+Open `macOS/OPAL.xcodeproj`, select the OPAL scheme and **My Mac**, and run or archive the app. On the first build, an Xcode build phase automatically creates a private packaging environment and installs the backend's build dependencies. It then packages the backend into `OPAL.app/Contents/Resources/opal-engine`. Later builds reuse that private environment.
 
-```bash
-python3 -m pip install -e "./backend[build]"
-```
-
-Then open `macOS/OPAL.xcodeproj`, select the OPAL scheme and **My Mac**, and run or archive the app. An Xcode build phase packages the backend into `OPAL.app/Contents/Resources/opal-engine`.
+This setup step is performed by Xcode; it does not ask the user to start the engine or run a separate Terminal command.
 
 The app will show a clear error if that bundled executable is missing. It does not silently fall back to asking the user to start Python manually.
 
