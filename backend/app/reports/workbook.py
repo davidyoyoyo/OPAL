@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from io import BytesIO
+import json
 from typing import Any
 from urllib.parse import urlparse
 
@@ -127,7 +128,8 @@ def build_report_workbook(report: dict[str, Any]) -> bytes:
 
     sources = _sheet(wb, "Sources", [
         "Source ID", "Title", "Domain", "URL", "Source type", "Published",
-        "Review status", "Topic relevance", "Opinion status", "Notes",
+        "Review status", "Topic relevance", "Opinion status", "Content status",
+        "Access status", "Licence", "PDF URL", "Abstract", "Raw provider metadata JSON", "Notes",
     ])
     prioritized_sources = sorted(
         source_items,
@@ -144,7 +146,11 @@ def build_report_workbook(report: dict[str, Any]) -> bytes:
             _text(item.get("domain") or _domain(url)), url,
             _text(item.get("source_type")), _text(item.get("published_at")),
             _text(item.get("review_status")), _text(item.get("topic_relevance")),
-            _text(item.get("opinion_status")), _text(item.get("notes")),
+            _text(item.get("opinion_status")), _text(item.get("content_status")),
+            _text(item.get("access_status")), _text(item.get("license")),
+            _text(item.get("pdf_url")), _text(item.get("abstract")),
+            json.dumps(item.get("raw_metadata") or {}, ensure_ascii=False, sort_keys=True),
+            _text(item.get("notes")),
         ])
 
     opinions = _sheet(wb, "Opinion evidence", [
