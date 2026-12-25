@@ -88,7 +88,7 @@ class OpenAlexAdapter(SourceAdapter):
                     "cited_by_count": work.get("cited_by_count"),
                     "is_oa": (work.get("open_access") or {}).get("is_oa"),
                     "oa_status": (work.get("open_access") or {}).get("oa_status"),
-                    "oa_license": (work.get("open_access") or {}).get("oa_url"),
+                    "oa_license": best.get("license"),
                     "pdf_url": pdf_url,
                     "primary_source": source.get("display_name"),
                     "oa_locations": locations,
