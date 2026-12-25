@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections import defaultdict
 from io import BytesIO
 from typing import Any
 from urllib.parse import urlparse
@@ -60,6 +61,9 @@ def build_report_workbook(report: dict[str, Any]) -> bytes:
     query = _text(report.get("query"))
     meta = report.get("metadata") or {}
     counts = report.get("counts") or report.get("report_counts") or {}
+    review = report.get("source_opinion_review") or {}
+    source_items = list(report.get("sources") or [])
+    source_detail_limit = 500
 
     summary.append(["OPAL research report", ""])
     summary.append(["Research question", query])
@@ -70,26 +74,70 @@ def build_report_workbook(report: dict[str, Any]) -> bytes:
     summary.append(["Research coverage", "Count"])
     count_rows = [
         ("Sources discovered", "sources_discovered"),
-        ("Sources reviewed", "sources_reviewed"),
+        ("Sources metadata-screened", "sources_reviewed"),
         ("Topic-relevant sources", "topic_relevant_sources"),
+        ("Abstracts reviewed by AI", None),
+        ("Abstract review failures", None),
         ("Sources with usable opinion evidence", "sources_with_opinions"),
         ("Opinion statements extracted", "opinion_statements"),
         ("Distinct people/respondents established", "distinct_people_known"),
+        ("Source records in detailed URL list", None),
+        ("Distinct source domains", None),
     ]
     for label, key in count_rows:
-        summary.append([label, counts.get(key)])
+        if key == "sources_reviewed":
+            value = counts.get(key, counts.get("candidate_records_screened"))
+        elif key == "Abstracts reviewed by AI":
+            value = review.get("abstracts_reviewed")
+        elif key == "Abstract review failures":
+            value = review.get("abstracts_failed")
+        elif key == "Source records in detailed URL list":
+            value = min(len(source_items), source_detail_limit)
+        elif key == "Distinct source domains":
+            value = len({_domain(_text(item.get("url"))) for item in source_items if _domain(_text(item.get("url")))})
+        else:
+            value = counts.get(key) if key else None
+        summary.append([label, value])
     summary.append(["", ""])
+    summary.append(["Source URL detail", f"Up to {source_detail_limit} source records are listed individually. The Source domains sheet summarizes all source records."])
     summary.append(["Interpretation rules", ""])
-    summary.append(["Source reviewed", "A source inspected by OPAL; it is not automatically an opinion or a person."])
-    summary.append(["Opinion evidence", "A statement classified as an actual opinion about the requested topic."])
+    summary.append(["Source reviewed", "A source whose metadata was screened; this does not mean its full text was read."])
+    summary.append(["Opinion evidence", "A statement classified as an actual opinion about the requested topic and tied to source text."])
     summary.append(["Distinct people", "Only populated when source evidence supports deduplication of people."])
     summary.append(["Percentages", "Only shown when a valid denominator and eligible dataset are supplied."])
+
+    domains: dict[str, list[dict]] = defaultdict(list)
+    for item in source_items:
+        url = _text(item.get("url"))
+        domain = _text(item.get("domain")) or _domain(url) or "unknown"
+        domains[domain].append(item)
+
+    domain_sheet = _sheet(wb, "Source domains", [
+        "Domain", "Source records", "Sources with opinion evidence", "Representative source title", "Representative URL",
+    ])
+    for domain, records in sorted(domains.items(), key=lambda pair: (-len(pair[1]), pair[0])):
+        representative = records[0]
+        domain_sheet.append([
+            domain,
+            len(records),
+            sum(1 for item in records if item.get("opinion_status") == "opinion_found"),
+            _text(representative.get("title")),
+            _text(representative.get("url")),
+        ])
 
     sources = _sheet(wb, "Sources", [
         "Source ID", "Title", "Domain", "URL", "Source type", "Published",
         "Review status", "Topic relevance", "Opinion status", "Notes",
     ])
-    for item in report.get("sources", []):
+    prioritized_sources = sorted(
+        source_items,
+        key=lambda item: (
+            item.get("opinion_status") != "opinion_found",
+            item.get("topic_relevance") != "relevant",
+            _text(item.get("title")).casefold(),
+        ),
+    )
+    for item in prioritized_sources[:source_detail_limit]:
         url = _text(item.get("url"))
         sources.append([
             _text(item.get("source_id")), _text(item.get("title")),
@@ -114,13 +162,27 @@ def build_report_workbook(report: dict[str, Any]) -> bytes:
             _text(item.get("person_count_status")), _text(item.get("context")),
         ])
 
+    discussion_posts = _sheet(wb, "Discussion posts", [
+        "Post ID", "Platform", "Published", "Text", "URL", "Relevant",
+        "Stance", "Classification confidence", "Analysis summary",
+    ])
+    for item in report.get("discussion_results", []):
+        discussion_posts.append([
+            _text(item.get("id")), _text(item.get("platform")),
+            _text(item.get("published_at")), _text(item.get("text")),
+            _text(item.get("source_url")), item.get("relevant"),
+            _text(item.get("stance")), item.get("analysis_confidence"),
+            _text(item.get("analysis_summary")),
+        ])
+
     surveys = _sheet(wb, "Survey results", [
         "Study", "Question wording", "Population", "Geography", "Field dates",
         "Sample size (n)", "Answer option", "Stance", "Response count",
         "Reported percentage", "Calculated percentage", "Denominator (base n)",
         "Source URL", "Method notes",
     ])
-    for item in report.get("survey_results", []):
+    survey_items = list(report.get("survey_results") or [])
+    for item in survey_items:
         surveys.append([
             _text(item.get("study_title")), _text(item.get("question")),
             _text(item.get("population")), _text(item.get("geography")),
@@ -145,18 +207,42 @@ def build_report_workbook(report: dict[str, Any]) -> bytes:
         ])
 
     # Charts are descriptive and remain separate from survey measurements.
-    if len(discussion_distribution := distributions) > 0:
+    if distributions:
         chart = BarChart()
         chart.type = "bar"
         chart.style = 10
         chart.title = "Stance in retrieved discussion sample"
         chart.y_axis.title = "Stance"
         chart.x_axis.title = "Posts"
-        chart.add_data(Reference(discussion, min_col=2, min_row=1, max_row=len(discussion_distribution) + 1), titles_from_data=True)
-        chart.set_categories(Reference(discussion, min_col=1, min_row=2, max_row=len(discussion_distribution) + 1))
+        chart.add_data(Reference(discussion, min_col=2, min_row=1, max_row=len(distributions) + 1), titles_from_data=True)
+        chart.set_categories(Reference(discussion, min_col=1, min_row=2, max_row=len(distributions) + 1))
         chart.height = 7
         chart.width = 13
         summary.add_chart(chart, "D2")
+
+    # Only chart survey options together when they belong to one question/wave.
+    survey_groups = {
+        (
+            item.get("study_title"), item.get("question"), item.get("geography"),
+            item.get("field_dates"), item.get("base_n"),
+        )
+        for item in survey_items
+    }
+    if survey_items and len(survey_groups) == 1 and any(
+        item.get("reported_percentage") is not None or item.get("calculated_percentage") is not None
+        for item in survey_items
+    ):
+        chart = BarChart()
+        chart.type = "bar"
+        chart.style = 11
+        chart.title = "Survey response distribution (single question)"
+        chart.y_axis.title = "Answer option"
+        chart.x_axis.title = "Percentage"
+        chart.add_data(Reference(surveys, min_col=10, max_col=11, min_row=1, max_row=len(survey_items) + 1), titles_from_data=True)
+        chart.set_categories(Reference(surveys, min_col=7, min_row=2, max_row=len(survey_items) + 1))
+        chart.height = 7
+        chart.width = 13
+        summary.add_chart(chart, "D18")
 
     for ws in wb.worksheets:
         _finish_sheet(ws)
