@@ -155,6 +155,19 @@ async def _review_source_abstracts(question: str, sources: list[dict], ai_servic
         item for item in sources
         if item.get("topic_relevance") == "relevant" and item.get("abstract")
     ][:20]
+    if not candidates:
+        for item in sources:
+            if item.get("topic_relevance") == "relevant":
+                item["opinion_status"] = "no_abstract_available"
+        return [], {
+            "status": "no_abstracts",
+            "abstracts_reviewed": 0,
+            "abstracts_failed": 0,
+            "abstract_review_limit": 20,
+            "opinion_sources_found": 0,
+            "opinion_statements_found": 0,
+            "note": "No topic-relevant source abstracts were available for AI review.",
+        }
     semaphore = asyncio.Semaphore(3)
 
     async def review(item: dict):
