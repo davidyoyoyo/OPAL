@@ -143,7 +143,11 @@ private struct ResearchPayload {
                 sourceType: value(item, "source_type"),
                 relevance: value(item, "topic_relevance"),
                 opinionStatus: value(item, "opinion_status"),
-                abstract: value(item, "abstract")
+                abstract: value(item, "abstract"),
+                contentStatus: value(item, "content_status"),
+                accessStatus: value(item, "access_status"),
+                license: value(item, "license"),
+                pdfURL: value(item, "pdf_url")
             )
         }
         self.findings = rows("findings").map { item in
@@ -237,6 +241,10 @@ private struct SourceRow: Identifiable {
     let relevance: String
     let opinionStatus: String
     let abstract: String
+    let contentStatus: String
+    let accessStatus: String
+    let license: String
+    let pdfURL: String
 }
 
 private struct FindingRow: Identifiable {
@@ -733,9 +741,18 @@ struct ContentView: View {
                                 .font(.system(size: 9, weight: .medium))
                                 .foregroundStyle(muted)
                         }
-                        Text("\(source.sourceType) · \(source.relevance.replacingOccurrences(of: "_", with: " "))")
+                        Text("\(source.sourceType) · \(source.relevance.replacingOccurrences(of: "_", with: " ")) · \(source.contentStatus)")
                             .font(.system(size: 10))
                             .foregroundStyle(muted)
+                        if !source.accessStatus.isEmpty {
+                            Text([source.accessStatus, source.license].filter { !$0.isEmpty }.joined(separator: " · "))
+                                .font(.system(size: 9))
+                                .foregroundStyle(muted)
+                        }
+                        if let pdf = URL(string: source.pdfURL), !source.pdfURL.isEmpty {
+                            Link("Open available PDF", destination: pdf)
+                                .font(.system(size: 10, weight: .medium))
+                        }
                         if !source.abstract.isEmpty {
                             Text(source.abstract)
                                 .font(.system(size: 11))
@@ -951,7 +968,7 @@ struct ContentView: View {
             let data = try await EngineAPI.runResearch(question: trimmedQuestion, mode: mode.rawValue.lowercased())
             research = try ResearchPayload(data: data)
             engineConnected = true
-            engineMessage = "The local Python research engine is responding."
+            engineMessage = connectionReadyMessage
         } catch {
             requestError = error.localizedDescription
             await refreshEngineStatus()
