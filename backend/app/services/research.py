@@ -112,7 +112,7 @@ def is_topic_relevant(query: str, item: RawSourceItem) -> bool:
         return False
 
     source_terms = _normalized_terms(item.title) | _normalized_terms(item.abstract or "")
-    return len(_topic_aliases(query_terms) & source_terms) >= min(1, len(query_terms))
+    return len(_topic_aliases(query_terms) & source_terms) >= min(2, len(query_terms))
 
 
 def classify_relevance(query: str, item: RawSourceItem) -> str | None:
@@ -176,7 +176,7 @@ def classify_relevance(query: str, item: RawSourceItem) -> str | None:
             "think", "thinks", "thinking", "view", "views",
         }
         topic_match = bool(topic_terms) and (
-            len(_topic_aliases(topic_terms) & all_terms) >= min(1, len(topic_terms))
+            len(_topic_aliases(topic_terms) & all_terms) >= min(2, len(topic_terms))
         )
         if not topic_match:
             return None
