@@ -1,4 +1,6 @@
 import SwiftUI
+
+#if os(macOS)
 import AppKit
 
 @MainActor
@@ -11,9 +13,7 @@ final class EngineRuntime {
     private init() {}
 
     func ensureRunning() async throws {
-        if (try? await EngineAPI.checkHealth()) == true {
-            return
-        }
+        if (try? await EngineAPI.checkHealth()) == true { return }
 
         if let process, process.isRunning {
             try await waitUntilReady()
@@ -37,10 +37,6 @@ final class EngineRuntime {
         child.currentDirectoryURL = executableURL.deletingLastPathComponent()
         child.standardOutput = FileHandle.nullDevice
         child.standardError = FileHandle.nullDevice
-        child.environment = ProcessInfo.processInfo.environment.merging([
-            "OPAL_LAUNCHED_BY_APP": "1"
-        ]) { _, new in new }
-
         try child.run()
         process = child
         startedByThisApp = true
@@ -48,9 +44,7 @@ final class EngineRuntime {
         do {
             try await waitUntilReady()
         } catch {
-            if child.isRunning {
-                child.terminate()
-            }
+            if child.isRunning { child.terminate() }
             process = nil
             startedByThisApp = false
             throw error
@@ -66,12 +60,8 @@ final class EngineRuntime {
 
     private func waitUntilReady() async throws {
         for _ in 0..<60 {
-            if (try? await EngineAPI.checkHealth()) == true {
-                return
-            }
-            if let process, !process.isRunning {
-                throw EngineRuntimeError.exited
-            }
+            if (try? await EngineAPI.checkHealth()) == true { return }
+            if let process, !process.isRunning { throw EngineRuntimeError.exited }
             try await Task.sleep(for: .milliseconds(500))
         }
         throw EngineRuntimeError.startupTimeout
@@ -89,7 +79,7 @@ private enum EngineRuntimeError: LocalizedError {
         case .missingBundle:
             "OPAL could not locate its application resources."
         case .missingEngine:
-            "The bundled research engine is missing. Rebuild OPAL from the Xcode project after installing the backend build requirements."
+            "The bundled research engine is missing. Rebuild OPAL from Xcode."
         case .exited:
             "The OPAL research engine stopped before it became ready."
         case .startupTimeout:
@@ -111,10 +101,19 @@ struct OPALApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .frame(minWidth: 900, minHeight: 620)
+            ContentView().frame(minWidth: 900, minHeight: 620)
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1120, height: 760)
     }
 }
+#elseif os(iOS)
+@main
+struct OPALApp: App {
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+        }
+    }
+}
+#endif
