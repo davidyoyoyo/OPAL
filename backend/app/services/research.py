@@ -173,6 +173,7 @@ def classify_relevance(query: str, item: RawSourceItem) -> str | None:
         topic_terms = query_terms - _OPINION_WORDS - {
             "people", "person", "consumers", "consumer", "adults", "respondents",
             "public", "general", "what", "how", "many", "much",
+            "think", "thinks", "thinking", "view", "views",
         }
         topic_match = bool(topic_terms) and (
             len(_topic_aliases(topic_terms) & all_terms) >= min(1, len(topic_terms))
@@ -417,7 +418,7 @@ async def run_research(query: str, registry: SourceRegistry, *, search_query: st
     # is worth recording as considered, but it does not answer who likes pizza.
     source_ledger = []
     for item in candidate_records:
-        topical = is_topic_relevant(query, item)
+        topical = is_topic_relevant(search_query or query, item) or is_topic_relevant(query, item)
         role = classify_relevance(query, item)
         source_id = (
             f"{item.provider}:{item.provider_record_id}"
