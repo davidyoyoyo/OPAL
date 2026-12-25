@@ -76,11 +76,11 @@ def build_report_workbook(report: dict[str, Any]) -> bytes:
         ("Sources discovered", "sources_discovered"),
         ("Sources metadata-screened", "sources_reviewed"),
         ("Topic-relevant sources", "topic_relevant_sources"),
-        ("Abstracts reviewed by AI", None),
-        ("Abstract review failures", None),
         ("Sources with usable opinion evidence", "sources_with_opinions"),
         ("Opinion statements extracted", "opinion_statements"),
         ("Distinct people/respondents established", "distinct_people_known"),
+        ("Abstracts reviewed by AI", None),
+        ("Abstract review failures", None),
         ("Source records in detailed URL list", None),
         ("Distinct source domains", None),
     ]
