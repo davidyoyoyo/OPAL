@@ -20,5 +20,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - name: Build OPAL for macOS
         run: xcodebuild -project macOS/OPAL.xcodeproj -scheme OPAL -sdk macosx -configuration Debug CODE_SIGNING_ALLOWED=NO build
+      - name: Build OPAL for iOS Simulator
+        run: xcodebuild -project macOS/OPAL.xcodeproj -target "OPAL iOS" -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
