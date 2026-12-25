@@ -4,7 +4,7 @@ import app.main as main
 
 
 def test_research_route_returns_raw_results_when_ai_is_not_configured(monkeypatch):
-    async def fake_research(question, registry, *, search_query=None):
+    async def fake_research(question, registry, *, search_query=None, limit=100):
         return {
             "status": "completed",
             "query": question,
@@ -50,7 +50,7 @@ def test_research_route_returns_raw_results_when_ai_is_not_configured(monkeypatc
 
     response = TestClient(main.app).post(
         "/research",
-        json={"question": "What do people think about electric cars?"},
+        json={"question": "What do people think about electric cars?", "mode": "quick"},
     )
 
     assert response.status_code == 200
@@ -62,3 +62,4 @@ def test_research_route_returns_raw_results_when_ai_is_not_configured(monkeypatc
     assert payload["discussion_analysis"]["status"] == "awaiting_ai_classification"
     assert payload["ai_processing"]["synthesis"] == "not_configured"
     assert payload["report_counts"]["sources_discovered"] == 1
+    assert payload["metadata"]["search_mode"] == "quick"
