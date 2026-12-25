@@ -164,6 +164,32 @@ def classify_relevance(query: str, item: RawSourceItem) -> str | None:
             return "explanatory_context"
         return None
 
+    opinion_question = bool(re.search(
+        r"\\b(think|thinks|thinking|opinion|opinions|view|views|attitude|attitudes|"
+        r"like|likes|love|loves|prefer|prefers|preference|preferences|support|favor|favour)\\b",
+        query, re.I
+    ))
+    if opinion_question:
+        topic_terms = query_terms - _OPINION_WORDS - {
+            "people", "person", "consumers", "consumer", "adults", "respondents",
+            "public", "general", "what", "how", "many", "much",
+        }
+        topic_match = bool(topic_terms) and (
+            len(_topic_aliases(topic_terms) & all_terms) >= min(1, len(topic_terms))
+        )
+        if not topic_match:
+            return None
+        has_opinion_signal = bool(_OPINION_WORDS & all_terms)
+        has_survey_context = bool(_SURVEY_SIGNALS & all_terms)
+        has_consumer_context = bool(
+            {"consumer", "consumers", "participants", "respondents", "customers"} & all_terms
+        )
+        if has_survey_context and has_opinion_signal:
+            return "direct_answer"
+        if has_opinion_signal and has_consumer_context:
+            return "explanatory_context"
+        return None
+
     education_question = bool(re.search(
         r"\b(ivy league|university|universit(y|ies)|college|higher education)\b",
         query, re.I
