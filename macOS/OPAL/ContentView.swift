@@ -23,7 +23,7 @@ private enum ResearchMode: String, CaseIterable, Identifiable {
     }
 }
 
-private enum EngineAPI {
+enum EngineAPI {
     static let baseURL = URL(string: "http://127.0.0.1:8000")!
 
     static func checkHealth() async throws -> Bool {
