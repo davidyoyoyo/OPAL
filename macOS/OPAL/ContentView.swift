@@ -289,7 +289,7 @@ struct ContentView: View {
             Spacer()
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("LOCAL ENGINE")
+                Text("RESEARCH CONNECTION")
                     .font(.system(size: 10, weight: .bold))
                     .tracking(1.2)
                     .foregroundStyle(muted)
@@ -300,7 +300,7 @@ struct ContentView: View {
                     Text(engineConnected ? "Connected" : "Not connected")
                         .font(.system(size: 12, weight: .medium))
                 }
-                Text(engineConnected ? "The local Python research engine is responding." : engineMessage)
+                Text(engineConnected ? connectionReadyMessage : engineMessage)
                     .font(.system(size: 11))
                     .foregroundStyle(muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -351,6 +351,23 @@ struct ContentView: View {
                     }
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(muted)
+                    HStack(alignment: .top, spacing: 7) {
+                        Circle()
+                            .fill(engineConnected ? Color.green : Color.orange)
+                            .frame(width: 7, height: 7)
+                            .padding(.top, 4)
+                        Text(engineConnected ? connectionReadyMessage : engineMessage)
+                            .font(.system(size: 10))
+                            .foregroundStyle(muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 4)
+                        Button("Retry") {
+                            Task { await refreshEngineStatus() }
+                        }
+                        .font(.system(size: 10, weight: .semibold))
+                        .buttonStyle(.plain)
+                        .foregroundStyle(accent)
+                    }
                 }
                 .padding(.bottom, 22)
             } else {
@@ -499,8 +516,18 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
+    private var connectionReadyMessage: String {
+        #if os(macOS)
+        "The local Python research engine is responding."
+        #else
+        "Connected to the OPAL research service."
+        #endif
+    }
+
     private var canStartResearch: Bool {
-        !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSearching
+        !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && engineConnected
+            && !isSearching
     }
 
     private func resultsPanel(_ result: ResearchPayload) -> some View {
