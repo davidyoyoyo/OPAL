@@ -186,7 +186,9 @@ def classify_relevance(query: str, item: RawSourceItem) -> str | None:
         )
         if has_survey_context and has_opinion_signal:
             return "direct_answer"
-        if has_opinion_signal and has_consumer_context:
+        if has_opinion_signal and (
+            has_consumer_context or "public" in all_terms or "attitude" in all_terms or "attitudes" in all_terms
+        ):
             return "explanatory_context"
         return None
 
