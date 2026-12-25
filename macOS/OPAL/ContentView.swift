@@ -115,6 +115,9 @@ private struct ResearchPayload {
     let counts: [String: Int]
     let surveyMessage: String
     let discussionNote: String
+    let discussionDistribution: [StanceRow]
+    let synthesisOverview: String
+    let synthesisPoints: [FindingRow]
     let coverageNote: String
     let aiStatus: String
     let opinionReviewNote: String
@@ -229,6 +232,28 @@ private struct ResearchPayload {
         self.surveyMessage = survey["message"] as? String ?? "No survey summary was returned."
         let discussion = root["discussion_analysis"] as? [String: Any] ?? [:]
         self.discussionNote = discussion["note"] as? String ?? "Discussion classification was not returned."
+        let distribution = discussion["stance_distribution"] as? [[String: Any]] ?? []
+        self.discussionDistribution = distribution.map { item in
+            StanceRow(
+                id: value(item, "stance"),
+                stance: value(item, "stance"),
+                count: (item["count"] as? NSNumber)?.intValue ?? 0,
+                percentage: (item["percentage"] as? NSNumber)?.doubleValue
+            )
+        }
+        let synthesis = root["evidence_synthesis"] as? [String: Any] ?? [:]
+        self.synthesisOverview = synthesis["overview"] as? String ?? ""
+        let points = synthesis["key_points"] as? [[String: Any]] ?? []
+        self.synthesisPoints = points.map { item in
+            FindingRow(
+                id: value(item, "source_title") + value(item, "text"),
+                title: "Key finding",
+                summary: value(item, "text"),
+                sourceTitle: value(item, "source_title"),
+                sourceURL: value(item, "source_url"),
+                evidenceType: "abstract"
+            )
+        }
         let ai = root["ai_processing"] as? [String: Any] ?? [:]
         self.aiStatus = ai["status"] as? String ?? "unknown"
         let review = root["source_opinion_review"] as? [String: Any] ?? [:]
@@ -278,6 +303,13 @@ private struct OpinionRow: Identifiable {
     let evidenceUnit: String
     let personCountStatus: String
     let context: String
+}
+
+private struct StanceRow: Identifiable {
+    let id: String
+    let stance: String
+    let count: Int
+    let percentage: Double?
 }
 
 private struct SurveyRow: Identifiable {
@@ -549,9 +581,6 @@ struct ContentView: View {
                         }
                     }
                 }
-                Text("Quick and Deep currently use the same backend search. Separate depth settings are a follow-up engine task.")
-                    .font(.system(size: 10))
-                    .foregroundStyle(muted)
             }
 
             HStack(alignment: .center) {
@@ -673,9 +702,33 @@ struct ContentView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            if !result.opinions.isEmpty {
-                resultSection("Opinion evidence", count: result.opinions.count) {
-                    ForEach(result.opinions) { opinion in
+            if !result.synthesisOverview.isEmpty || !result.synthesisPoints.isEmpty {
+                resultSection("Research brief", count: result.synthesisPoints.count) {
+                    if !result.synthesisOverview.isEmpty {
+                        Text(result.synthesisOverview)
+                            .font(.system(size: 12))
+                    }
+                    ForEach(result.synthesisPoints) { point in
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(point.summary)
+                                .font(.system(size: 12))
+                            if let url = URL(string: point.sourceURL), !point.sourceURL.isEmpty {
+                                Link(point.sourceTitle.isEmpty ? "Open source" : point.sourceTitle, destination: url)
+                                    .font(.system(size: 10, weight: .medium))
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    }
+                }
+            }
+
+            resultSection("Opinion evidence", count: result.opinions.count) {
+                if result.opinions.isEmpty {
+                    Text("No verified opinion excerpts were returned for this search.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(muted)
+                }
+                ForEach(result.opinions) { opinion in
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
                                 Text(opinion.stance.isEmpty ? "Opinion identified" : opinion.stance.replacingOccurrences(of: "_", with: " ").capitalized)
@@ -709,10 +762,9 @@ struct ContentView: View {
                         }
                         .padding(.vertical, 8)
                     }
-                    Text(result.opinionReviewNote)
-                        .font(.system(size: 10))
-                        .foregroundStyle(muted)
-                }
+                Text(result.opinionReviewNote)
+                    .font(.system(size: 10))
+                    .foregroundStyle(muted)
             }
 
             if !result.findings.isEmpty {
@@ -779,6 +831,22 @@ struct ContentView: View {
             }
 
             resultSection("Public discussion posts", count: result.discussions.count) {
+                if !result.discussionDistribution.isEmpty {
+                    ForEach(result.discussionDistribution) { item in
+                        HStack {
+                            Text(item.stance.replacingOccurrences(of: "_", with: " ").capitalized)
+                                .font(.system(size: 11, weight: .medium))
+                            Spacer()
+                            Text("\(item.count) posts")
+                                .font(.system(size: 10))
+                                .foregroundStyle(muted)
+                            if let percentage = item.percentage {
+                                Text(String(format: "%.1f%%", percentage))
+                                    .font(.system(size: 10, weight: .semibold))
+                            }
+                        }
+                    }
+                }
                 ForEach(result.discussions.prefix(30)) { post in
                     VStack(alignment: .leading, spacing: 5) {
                         HStack {
