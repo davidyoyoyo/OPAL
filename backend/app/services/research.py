@@ -165,8 +165,8 @@ def classify_relevance(query: str, item: RawSourceItem) -> str | None:
         return None
 
     opinion_question = bool(re.search(
-        r"\\b(think|thinks|thinking|opinion|opinions|view|views|attitude|attitudes|"
-        r"like|likes|love|loves|prefer|prefers|preference|preferences|support|favor|favour)\\b",
+        r"\b(think|thinks|thinking|opinion|opinions|view|views|attitude|attitudes|"
+        r"like|likes|love|loves|prefer|prefers|preference|preferences|support|favor|favour)\b",
         query, re.I
     ))
     if opinion_question:
