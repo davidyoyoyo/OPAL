@@ -22,6 +22,7 @@ from app.sources.providers.crossref import CrossrefAdapter
 from app.sources.providers.eurostat import EurostatAdapter
 from app.sources.providers.bluesky import BlueskyAdapter
 from app.sources.providers.gdelt_news import GDELTNewsAdapter
+from app.sources.providers.openalex import OpenAlexAdapter
 from app.ai.schemas import AIInterpretationError
 from app.ai.service import create_ai_service_from_env
 from app.reports.workbook import build_report_workbook
@@ -42,6 +43,7 @@ app.add_middleware(
 source_registry.register(CrossrefAdapter())
 source_registry.register(EurostatAdapter())
 source_registry.register(GDELTNewsAdapter())
+source_registry.register(OpenAlexAdapter())
 discussion_registry.register(BlueskyAdapter())
 
 
