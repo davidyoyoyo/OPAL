@@ -141,6 +141,104 @@ def _analyse_discussions(question: str, records: list[dict], batch) -> tuple[lis
     }
 
 
+def _normalise_quote(value: str) -> str:
+    return " ".join(value.casefold().split())
+
+
+async def _review_source_abstracts(question: str, sources: list[dict], ai_service) -> tuple[list[dict], dict]:
+    """Use AI to distinguish actual opinions from topical mentions in abstracts.
+
+    The AI is only allowed to nominate an exact quote. Python verifies that the
+    quote occurs in the retrieved abstract before retaining it as evidence.
+    """
+    candidates = [
+        item for item in sources
+        if item.get("topic_relevance") == "relevant" and item.get("abstract")
+    ][:20]
+    semaphore = asyncio.Semaphore(3)
+
+    async def review(item: dict):
+        async with semaphore:
+            context = {
+                "source_id": item.get("source_id"),
+                "source_title": item.get("title"),
+                "source_url": item.get("url"),
+                "publication_year": item.get("published_at"),
+                "evidence_level": "abstract",
+                "research_question": question,
+            }
+            return await ai_service.interpret_evidence(item["abstract"][:6000], context)
+
+    responses = await asyncio.gather(
+        *(review(item) for item in candidates),
+        return_exceptions=True,
+    )
+    opinions: list[dict] = []
+    reviewed = 0
+    failed = 0
+    opinion_source_ids: set[str] = set()
+
+    for item, response in zip(candidates, responses):
+        if isinstance(response, Exception):
+            item["opinion_status"] = "review_failed"
+            failed += 1
+            continue
+
+        reviewed += 1
+        quote = (response.exact_evidence_quote or "").strip()
+        quote_is_verbatim = bool(
+            quote and _normalise_quote(quote) in _normalise_quote(item["abstract"])
+        )
+        is_opinion = (
+            response.evidence_type in {"qualitative_opinion", "survey_result"}
+            and response.confidence >= 0.65
+            and quote_is_verbatim
+        )
+        if is_opinion:
+            item["opinion_status"] = "opinion_found"
+            opinion_source_ids.add(str(item["source_id"]))
+            opinions.append({
+                "evidence_id": f'{item["source_id"]}:abstract:{len(opinions) + 1}',
+                "source_id": item["source_id"],
+                "source_title": item.get("title", ""),
+                "source_url": item.get("url", ""),
+                "text": quote,
+                "translation": "",
+                "stance": (
+                    response.stance
+                    if response.stance != "not_applicable"
+                    else response.sentiment
+                ),
+                "target": response.topic or "",
+                "confidence": response.confidence,
+                "evidence_unit": "abstract_excerpt",
+                "person_count_status": "not_established",
+                "context": response.summary,
+            })
+        elif response.evidence_type in {"contextual_information", "research_finding", "irrelevant"}:
+            item["opinion_status"] = "no_opinion_found"
+        else:
+            item["opinion_status"] = "uncertain"
+
+    for item in sources:
+        if item.get("topic_relevance") == "relevant" and not item.get("abstract"):
+            item["opinion_status"] = "no_abstract_available"
+
+    return opinions, {
+        "status": "completed" if reviewed and not failed else ("partial_failure" if reviewed else "failed"),
+        "abstracts_reviewed": reviewed,
+        "abstracts_failed": failed,
+        "abstract_review_limit": 20,
+        "opinion_sources_found": len(opinion_source_ids),
+        "opinion_statements_found": len(opinions),
+        "note": (
+            "Only high-confidence classifications with a quote verified against the retrieved abstract "
+            "are retained. Abstract-level evidence is not a substitute for reading the full article, "
+            "and it does not establish how many distinct people expressed the opinion."
+        ),
+    }
+
+
 @app.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok", "service": settings.app_name}
@@ -236,7 +334,31 @@ async def research(request: ResearchRequest) -> dict:
 
     if ai_service is None:
         result["ai_processing"]["discussion_analysis"] = "not_configured"
+        result["source_opinion_review"] = {
+            "status": "not_configured",
+            "abstracts_reviewed": 0,
+            "note": "Configure an AI provider to assess whether topic-relevant abstracts contain actual opinion evidence. No opinion labels or percentages are inferred without it.",
+        }
         return result
+
+    try:
+        abstract_opinions, abstract_review = await _review_source_abstracts(
+            question, result.get("sources", []), ai_service
+        )
+        result["opinions"] = abstract_opinions
+        result["source_opinion_review"] = abstract_review
+        if result.get("report_counts") is not None:
+            result["report_counts"]["sources_with_opinions"] = abstract_review["opinion_sources_found"]
+            result["report_counts"]["opinion_statements"] = abstract_review["opinion_statements_found"]
+        result["ai_processing"]["source_opinion_review"] = abstract_review["status"]
+    except Exception:
+        logger.exception("Source abstract opinion review failed")
+        result["source_opinion_review"] = {
+            "status": "failed",
+            "abstracts_reviewed": 0,
+            "note": "The abstract opinion review failed; no opinion evidence was added.",
+        }
+        result["ai_processing"]["source_opinion_review"] = "failed"
 
     discussion_records = discussion_search["results"]
     if discussion_records:
