@@ -410,7 +410,9 @@ async def research(request: ResearchRequest) -> dict:
         [item for item in findings if item.get("evidence_role") == "explanatory_context"]
         if is_prevalence_question(question) else findings
     )
-    if synthesis_findings:
+    if ai_service is None:
+        result["ai_processing"]["synthesis"] = "not_configured"
+    elif synthesis_findings:
         source_passages = [
             {
                 "source_id": str(item.get("id") or item.get("source_url") or item.get("source_title") or ""),
@@ -428,6 +430,7 @@ async def research(request: ResearchRequest) -> dict:
             result["evidence_synthesis"] = _validated_synthesis(synthesis, source_passages)
             result["ai_processing"]["synthesis"] = "completed"
         except Exception:
+            logger.exception("AI evidence synthesis failed")
             result["ai_processing"]["synthesis"] = "partial_failure"
     elif findings and is_prevalence_question(question):
         result["ai_processing"]["synthesis"] = "no_explanatory_studies"
