@@ -1,12 +1,14 @@
 import asyncio
 import logging
 from collections import Counter
+from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 from io import BytesIO
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from typing import Literal
 
 from app.core.config import settings
 from app.services.research import is_prevalence_question, run_research
@@ -49,6 +51,7 @@ discussion_registry.register(BlueskyAdapter())
 
 class ResearchRequest(BaseModel):
     question: str = Field(min_length=5, max_length=1000)
+    mode: Literal["quick", "deep"] = "deep"
 
 
 class EvidenceInterpretationRequest(BaseModel):
@@ -149,7 +152,7 @@ def _normalise_quote(value: str) -> str:
     return " ".join(value.casefold().split())
 
 
-async def _review_source_abstracts(question: str, sources: list[dict], ai_service) -> tuple[list[dict], dict]:
+async def _review_source_abstracts(question: str, sources: list[dict], ai_service, *, limit: int = 20) -> tuple[list[dict], dict]:
     """Use AI to distinguish actual opinions from topical mentions in abstracts.
 
     The AI is only allowed to nominate an exact quote. Python verifies that the
@@ -158,7 +161,7 @@ async def _review_source_abstracts(question: str, sources: list[dict], ai_servic
     candidates = [
         item for item in sources
         if item.get("topic_relevance") == "relevant" and item.get("abstract")
-    ][:20]
+    ][:max(1, min(limit, 100))]
     if not candidates:
         for item in sources:
             if item.get("topic_relevance") == "relevant":
@@ -167,7 +170,7 @@ async def _review_source_abstracts(question: str, sources: list[dict], ai_servic
             "status": "no_abstracts",
             "abstracts_reviewed": 0,
             "abstracts_failed": 0,
-            "abstract_review_limit": 20,
+            "abstract_review_limit": max(1, min(limit, 100)),
             "opinion_sources_found": 0,
             "opinion_statements_found": 0,
             "note": "No topic-relevant source abstracts were available for AI review.",
@@ -290,15 +293,34 @@ async def research(request: ResearchRequest) -> dict:
         ai_configuration_status = "partial_failure"
 
     retrieval_topic = plan.topic if plan is not None else question
+    is_deep = request.mode == "deep"
+    source_limit = 100 if is_deep else 20
+    survey_limit = 30 if is_deep else 10
+    discussion_limit = 40 if is_deep else 15
+    abstract_review_limit = 20 if is_deep else 6
+    discussion_review_limit = 25 if is_deep else 10
+
     research_result, survey_search, discussion_search = await asyncio.gather(
-        run_research(question, source_registry, search_query=retrieval_topic),
-        run_survey_search(SurveyQuery(question=question), survey_registry),
+        run_research(question, source_registry, search_query=retrieval_topic, limit=source_limit),
+        run_survey_search(SurveyQuery(question=question, limit=survey_limit), survey_registry),
         run_discussion_search(
-            DiscussionQuery(question=question, topic=retrieval_topic),
+            DiscussionQuery(question=question, topic=retrieval_topic, limit=discussion_limit),
             discussion_registry,
         ),
     )
     result = research_result
+    result["metadata"] = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "search_mode": request.mode,
+        "coverage_note": (
+            "Deep mode searched up to 100 records per scholarly connector, 30 survey records, "
+            "and 40 public discussion posts per connector. This is a bounded search, not an exhaustive crawl."
+            if is_deep else
+            "Quick mode searched up to 20 records per scholarly connector, 10 survey records, "
+            "and 15 public discussion posts per connector. Use Deep mode for broader retrieval."
+        ),
+    }
+    result["search_mode"] = request.mode
     findings = result.get("findings", [])
     result["evidence_synthesis"] = build_extractive_synthesis(question, findings)
 
@@ -372,7 +394,7 @@ async def research(request: ResearchRequest) -> dict:
     else:
         try:
             abstract_opinions, abstract_review = await _review_source_abstracts(
-                question, result.get("sources", []), ai_service
+                question, result.get("sources", []), ai_service, limit=abstract_review_limit
             )
             result["opinions"] = abstract_opinions
             result["source_opinion_review"] = abstract_review
@@ -394,7 +416,7 @@ async def research(request: ResearchRequest) -> dict:
             try:
                 batch = await ai_service.interpret_discussions(
                     question,
-                    [{"id": item["id"], "text": item["text"][:600]} for item in discussion_records[:25]],
+                    [{"id": item["id"], "text": item["text"][:600]} for item in discussion_records[:discussion_review_limit]],
                 )
                 enriched, analysis = _analyse_discussions(question, discussion_records, batch)
                 result["discussion_results"] = enriched
