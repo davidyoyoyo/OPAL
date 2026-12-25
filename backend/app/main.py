@@ -346,51 +346,63 @@ async def research(request: ResearchRequest) -> dict:
     }
 
     if ai_service is None:
+        # Retrieval is useful on its own. AI is an optional interpretation layer,
+        # not a prerequisite for starting a search or exporting its raw evidence.
         result["ai_processing"]["discussion_analysis"] = "not_configured"
         result["source_opinion_review"] = {
             "status": "not_configured",
             "abstracts_reviewed": 0,
-            "note": "Configure an AI provider to assess whether topic-relevant abstracts contain actual opinion evidence. No opinion labels or percentages are inferred without it.",
+            "abstracts_failed": 0,
+            "abstract_review_limit": 20,
+            "opinion_sources_found": 0,
+            "opinion_statements_found": 0,
+            "note": "Raw sources and public posts were retrieved, but opinion classification requires an AI provider. No opinion labels or percentages were inferred.",
         }
-        return result
-
-    try:
-        abstract_opinions, abstract_review = await _review_source_abstracts(
-            question, result.get("sources", []), ai_service
+        result["ai_processing"]["source_opinion_review"] = "not_configured"
+        result["discussion_analysis"]["status"] = (
+            "awaiting_ai_classification" if discussion_search["results"] else "no_results"
         )
-        result["opinions"] = abstract_opinions
-        result["source_opinion_review"] = abstract_review
-        if result.get("report_counts") is not None:
-            result["report_counts"]["sources_with_opinions"] = abstract_review["opinion_sources_found"]
-            result["report_counts"]["opinion_statements"] = abstract_review["opinion_statements_found"]
-        result["ai_processing"]["source_opinion_review"] = abstract_review["status"]
-    except Exception:
-        logger.exception("Source abstract opinion review failed")
-        result["source_opinion_review"] = {
-            "status": "failed",
-            "abstracts_reviewed": 0,
-            "note": "The abstract opinion review failed; no opinion evidence was added.",
-        }
-        result["ai_processing"]["source_opinion_review"] = "failed"
-
-    discussion_records = discussion_search["results"]
-    if discussion_records:
-        try:
-            batch = await ai_service.interpret_discussions(
-                question,
-                [{"id": item["id"], "text": item["text"][:600]} for item in discussion_records[:25]],
-            )
-            enriched, analysis = _analyse_discussions(question, discussion_records, batch)
-            result["discussion_results"] = enriched
-            result["discussion_analysis"] = analysis
-            result["ai_processing"]["discussion_analysis"] = "completed"
-        except Exception:
-            result["discussion_analysis"]["status"] = "partial_failure"
-            result["discussion_analysis"]["note"] += " AI classification failed for this request."
-            result["ai_processing"]["discussion_analysis"] = "partial_failure"
+        result["discussion_analysis"]["note"] += (
+            " Configure an AI provider to classify these posts; the raw retrieved posts remain available."
+        )
     else:
-        result["discussion_analysis"]["status"] = "no_results"
-        result["ai_processing"]["discussion_analysis"] = "no_posts_to_classify"
+        try:
+            abstract_opinions, abstract_review = await _review_source_abstracts(
+                question, result.get("sources", []), ai_service
+            )
+            result["opinions"] = abstract_opinions
+            result["source_opinion_review"] = abstract_review
+            if result.get("report_counts") is not None:
+                result["report_counts"]["sources_with_opinions"] = abstract_review["opinion_sources_found"]
+                result["report_counts"]["opinion_statements"] = abstract_review["opinion_statements_found"]
+            result["ai_processing"]["source_opinion_review"] = abstract_review["status"]
+        except Exception:
+            logger.exception("Source abstract opinion review failed")
+            result["source_opinion_review"] = {
+                "status": "failed",
+                "abstracts_reviewed": 0,
+                "note": "The abstract opinion review failed; no opinion evidence was added.",
+            }
+            result["ai_processing"]["source_opinion_review"] = "failed"
+
+        discussion_records = discussion_search["results"]
+        if discussion_records:
+            try:
+                batch = await ai_service.interpret_discussions(
+                    question,
+                    [{"id": item["id"], "text": item["text"][:600]} for item in discussion_records[:25]],
+                )
+                enriched, analysis = _analyse_discussions(question, discussion_records, batch)
+                result["discussion_results"] = enriched
+                result["discussion_analysis"] = analysis
+                result["ai_processing"]["discussion_analysis"] = "completed"
+            except Exception:
+                result["discussion_analysis"]["status"] = "partial_failure"
+                result["discussion_analysis"]["note"] += " AI classification failed for this request."
+                result["ai_processing"]["discussion_analysis"] = "partial_failure"
+        else:
+            result["discussion_analysis"]["status"] = "no_results"
+            result["ai_processing"]["discussion_analysis"] = "no_posts_to_classify"
 
     synthesis_findings = (
         [item for item in findings if item.get("evidence_role") == "explanatory_context"]
