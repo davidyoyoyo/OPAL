@@ -975,12 +975,8 @@ struct ContentView: View {
             requestError = error.localizedDescription
         }
         #else
-        guard EngineAPI.isConfigured else {
-            engineConnected = false
-            engineMessage = "iOS app ready. A secure OPAL research service must be connected."
-            return
-        }
-        await refreshEngineStatus()
+        engineConnected = true
+        engineMessage = "On-device research is ready. Scholarly records are retrieved online; AI analysis runs locally."
         #endif
     }
 
@@ -995,18 +991,8 @@ struct ContentView: View {
             engineMessage = error.localizedDescription
         }
         #else
-        guard EngineAPI.isConfigured else {
-            engineConnected = false
-            engineMessage = "No OPAL HTTPS service is configured for this iPhone."
-            return
-        }
-        do {
-            engineConnected = try await EngineAPI.checkHealth()
-            engineMessage = engineConnected ? "Connected to the OPAL research service." : "The OPAL service did not respond."
-        } catch {
-            engineConnected = false
-            engineMessage = error.localizedDescription
-        }
+        engineConnected = true
+        engineMessage = "On-device research is ready. Internet access is used for source discovery; the AI model runs on this iPhone."
         #endif
     }
 
@@ -1020,11 +1006,17 @@ struct ContentView: View {
         do {
             #if os(macOS)
             try await EngineRuntime.shared.ensureRunning()
-            #else
-            guard EngineAPI.isConfigured else { throw EngineError.remoteNotConfigured }
             #endif
             engineConnected = true
-            let data = try await EngineAPI.runResearch(question: trimmedQuestion, mode: mode.rawValue.lowercased())
+            let data: Data
+            #if os(macOS)
+            data = try await EngineAPI.runResearch(question: trimmedQuestion, mode: mode.rawValue.lowercased())
+            #else
+            data = try await OPALNativeIOSResearchEngine.shared.runResearch(
+                question: trimmedQuestion,
+                mode: mode.rawValue.lowercased()
+            )
+            #endif
             research = try ResearchPayload(data: data)
             engineConnected = true
             engineMessage = connectionReadyMessage
