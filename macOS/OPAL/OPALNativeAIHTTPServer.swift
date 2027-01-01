@@ -7,7 +7,12 @@ import NaturalLanguage
 final class OPALNativeAIHTTPServer {
     static let shared = OPALNativeAIHTTPServer()
 
-    private let port = NWEndpoint.Port(rawValue: 8765)!
+    private(set) var listeningPort: NWEndpoint.Port?
+
+    var baseURL: String? {
+        guard let listeningPort else { return nil }
+        return "http://127.0.0.1:\(listeningPort.rawValue)"
+    }
     private let queue = DispatchQueue(label: "com.davidyoyoyo.opal.native-ai-http")
     private var listener: NWListener?
     private var provider: (any OPALAIProvider)?
@@ -23,21 +28,25 @@ final class OPALNativeAIHTTPServer {
             port: port
         )
 
-        let newListener = try NWListener(using: parameters, on: port)
+        let newListener = try NWListener(using: parameters)
         newListener.newConnectionHandler = { [weak self] connection in
             Task { @MainActor in
                 self?.accept(connection)
             }
         }
 
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+        let boundPort: NWEndpoint.Port = try await withCheckedThrowingContinuation { continuation in
             let lock = NSLock()
             var resumed = false
             newListener.stateUpdateHandler = { state in
-                let result: Result<Void, Error>?
+                let result: Result<NWEndpoint.Port, Error>?
                 switch state {
                 case .ready:
-                    result = .success(())
+                    if let port = newListener.port {
+                        result = .success(port)
+                    } else {
+                        result = .failure(URLError(.cannotFindHost))
+                    }
                 case .failed(let error):
                     result = .failure(error)
                 case .cancelled:
@@ -53,8 +62,8 @@ final class OPALNativeAIHTTPServer {
 
                 guard shouldResume, let result else { return }
                 switch result {
-                case .success:
-                    continuation.resume()
+                case .success(let port):
+                    continuation.resume(returning: port)
                 case .failure(let error):
                     continuation.resume(throwing: error)
                 }
@@ -63,11 +72,13 @@ final class OPALNativeAIHTTPServer {
         }
 
         listener = newListener
+        listeningPort = boundPort
     }
 
     func stop() {
         listener?.cancel()
         listener = nil
+        listeningPort = nil
         provider = nil
     }
 
