@@ -239,7 +239,15 @@ final class OPALNativeIOSResearchEngine {
                 "url": study.url,
                 "source_type": "scholarly",
                 "topic_relevance": review == nil ? "not_reviewed" : (review?.evidenceType == "irrelevant" ? "not_relevant" : "relevant"),
-                "opinion_status": review == nil ? "not_reviewed" : (verifiedReview == nil ? "no_verified_evidence_quote" : (verifiedReview?.evidenceType == "qualitative_opinion" || verifiedReview?.evidenceType == "survey_result" ? "opinion_or_survey_evidence" : "no_opinion_found_in_abstract")),
+                "opinion_status": review == nil
+                    ? "not_reviewed"
+                    : (verifiedReview == nil
+                        ? "no_verified_evidence_quote"
+                        : ((verifiedReview?.evidenceType == "survey_result"
+                            || (verifiedReview?.evidenceType == "qualitative_opinion"
+                                && !["no_opinion", "not_applicable", "unclear"].contains(verifiedReview?.stance ?? "unclear")))
+                            ? "opinion_or_survey_evidence"
+                            : "no_opinion_found_in_abstract")),
                 "abstract": study.abstract ?? "",
                 "content_status": study.abstract == nil ? "metadata_only" : "abstract",
                 "access_status": study.isOpenAccess == true ? "open_access" : "unknown_or_closed",
