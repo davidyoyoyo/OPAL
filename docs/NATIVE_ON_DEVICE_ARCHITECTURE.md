@@ -110,19 +110,25 @@ Do not delete the working Python backend during the migration. Keep the existing
 ## Implementation progress
 
 The current branch now contains:
-- a shared Swift provider contract;
-- an Apple Foundation Models adapter behind `canImport(FoundationModels)` and iOS/macOS 26 availability checks;
-- runtime readiness and requested-language checks before selecting Apple's model;
-- a private Application Support model store that stages downloads and verifies exact byte count and SHA-256 before installation;
-- Xcode target membership for the model store on both macOS and iOS.
+- a shared Swift AI provider contract;
+- an Apple Foundation Models adapter behind `canImport(FoundationModels)` and iOS/macOS 26 availability checks, with runtime readiness and language checks;
+- llama.cpp through the pinned `llama.swift` 3.0.0 package;
+- a native llama.cpp inference adapter using GGUF model files;
+- a checksum-pinned Qwen3 4B Q4_K_M candidate at an immutable Hugging Face revision (approximately 2.5 GB; Apache-2.0);
+- an Application Support model store that verifies SHA-256 before activation and checks that at least 3 GB of free storage is available before downloading;
+- a loopback-only Swift HTTP bridge on macOS, with a Python provider adapter so the existing Python research pipeline can call native local inference;
+- a Python test that rejects non-loopback AI endpoints;
+- Xcode target membership for the model store, llama.cpp runtime, and provider on macOS and iOS.
+
+The Mac path is now wired end-to-end in code, but it has not yet been validated by a successful Xcode build and a real research run. The first model download currently occurs on the first AI request; a user-facing progress/setup experience and download cancellation/resume still need work.
 
 Not implemented yet:
-- the llama.cpp runtime dependency and inference adapter;
-- a pinned model catalogue and automatic first-run download flow;
-- the bridge from the Python research pipeline to the native provider;
-- the native iOS research engine.
+- a native independent iOS research engine (iOS still requires its current HTTPS backend);
+- model download progress UI and robust background/resume behavior;
+- on-device memory/performance benchmarks and structured extraction quality tests;
+- full end-to-end verification that the Python pipeline receives valid model responses on a real Mac.
 
-The model store is infrastructure only at this stage; it does not yet download a model automatically or run inference. No model is currently selected as the production default. The branch has not yet passed an Xcode build, so compilation must be verified before treating these changes as release-ready.
+The iOS build workflow targets a physical-device SDK because the selected upstream llama.cpp XCFramework does not include an iOS Simulator slice. The project deployment floors remain iOS 17 and macOS 14.
 
 ## Implementation phases
 
