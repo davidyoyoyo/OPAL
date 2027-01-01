@@ -104,6 +104,12 @@ def create_ai_service_from_env() -> AIInterpretationService | None:
     provider_name = os.getenv("OPAL_AI_PROVIDER", "").strip().lower()
     if not provider_name:
         return None
+    if provider_name == "native_local":
+        base_url = os.getenv("OPAL_LOCAL_AI_BASE_URL", "http://127.0.0.1:8765").strip()
+        from app.ai.providers.native_local import NativeLocalAIProvider
+
+        return AIInterpretationService(NativeLocalAIProvider(base_url))
+
     if provider_name != "cloudflare_workers_ai":
         raise ValueError(f"Unsupported OPAL_AI_PROVIDER: {provider_name}")
 

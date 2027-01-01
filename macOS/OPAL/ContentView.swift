@@ -1,4 +1,5 @@
 import SwiftUI
+import Charts
 import UniformTypeIdentifiers
 
 private enum ResearchMode: String, CaseIterable, Identifiable {
@@ -113,6 +114,8 @@ private struct ResearchPayload {
     let surveys: [SurveyRow]
     let sourceFailures: [String]
     let counts: [String: Int]
+    let publicationYearCounts: [ReportCountRow]
+    let evidenceTypeCounts: [ReportCountRow]
     let surveyMessage: String
     let discussionNote: String
     let discussionDistribution: [StanceRow]
@@ -148,6 +151,8 @@ private struct ResearchPayload {
                 relevance: value(item, "topic_relevance"),
                 opinionStatus: value(item, "opinion_status"),
                 abstract: value(item, "abstract"),
+                reviewedTextExcerpt: value(item, "reviewed_text_excerpt"),
+                reviewedTextType: value(item, "reviewed_text_type"),
                 contentStatus: value(item, "content_status"),
                 accessStatus: value(item, "access_status"),
                 license: value(item, "license"),
@@ -219,12 +224,31 @@ private struct ResearchPayload {
 
         let rawCounts = root["report_counts"] as? [String: Any] ?? [:]
         var parsedCounts: [String: Int] = [:]
-        for key in ["sources_discovered", "sources_reviewed", "topic_relevant_sources", "sources_with_opinions", "opinion_statements"] {
+        for key in [
+            "sources_discovered", "sources_reviewed", "full_text_sources",
+            "abstract_only_sources", "topic_relevant_sources",
+            "uncertain_relevance_sources", "sources_with_opinions",
+            "opinion_statements"
+        ] {
             if let number = rawCounts[key] as? NSNumber {
                 parsedCounts[key] = number.intValue
             }
         }
         self.counts = parsedCounts
+        self.publicationYearCounts = rows("publication_year_distribution").compactMap { item in
+            guard let year = item["year"] as? NSNumber,
+                  let count = item["count"] as? NSNumber else { return nil }
+            return ReportCountRow(label: year.stringValue, count: count.intValue)
+        }.sorted { (Int($0.label) ?? 0) < (Int($1.label) ?? 0) }
+        self.evidenceTypeCounts = rows("evidence_type_distribution").compactMap { item in
+            let label = value(item, "evidence_type")
+            guard !label.isEmpty,
+                  let count = item["count"] as? NSNumber else { return nil }
+            return ReportCountRow(
+                label: label.replacingOccurrences(of: "_", with: " ").capitalized,
+                count: count.intValue
+            )
+        }.sorted { $0.label < $1.label }
 
         let metadata = root["metadata"] as? [String: Any] ?? [:]
         self.coverageNote = metadata["coverage_note"] as? String ?? ""
@@ -261,6 +285,12 @@ private struct ResearchPayload {
     }
 }
 
+private struct ReportCountRow: Identifiable {
+    let label: String
+    let count: Int
+    var id: String { label }
+}
+
 private struct SourceRow: Identifiable {
     let id: String
     let title: String
@@ -269,6 +299,8 @@ private struct SourceRow: Identifiable {
     let relevance: String
     let opinionStatus: String
     let abstract: String
+    let reviewedTextExcerpt: String
+    let reviewedTextType: String
     let contentStatus: String
     let accessStatus: String
     let license: String
@@ -342,11 +374,19 @@ struct ContentView: View {
     @State private var research: ResearchPayload?
     @State private var exportDocument: ExcelReportDocument?
     @State private var showingFileExporter = false
-    @State private var showingAISettings = false
+    @StateObject private var modelDownloadStatus = OPALModelDownloadStatus.shared
 
     private let ink = Color(red: 0.12, green: 0.16, blue: 0.22)
     private let muted = Color(red: 0.43, green: 0.48, blue: 0.55)
     private let accent = Color(red: 0.20, green: 0.40, blue: 0.76)
+
+    private var exportContentType: UTType {
+        #if os(macOS)
+        UTType(filenameExtension: "xlsx") ?? .data
+        #else
+        .json
+        #endif
+    }
 
     var body: some View {
         Group {
@@ -364,7 +404,7 @@ struct ContentView: View {
         .fileExporter(
             isPresented: $showingFileExporter,
             document: exportDocument,
-            contentType: UTType(filenameExtension: "xlsx") ?? .data,
+            contentType: exportContentType,
             defaultFilename: "opal-research-report"
         ) { result in
             if case .failure(let error) = result {
@@ -372,13 +412,6 @@ struct ContentView: View {
             }
             exportDocument = nil
         }
-        #if os(macOS)
-        .sheet(isPresented: $showingAISettings) {
-            AISettingsView {
-                Task { await restartEngineAfterSettingsChange() }
-            }
-        }
-        #endif
         .task {
             await startEngineAutomatically()
         }
@@ -433,16 +466,6 @@ struct ContentView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .buttonStyle(.plain)
                 .foregroundStyle(accent)
-                #if os(macOS)
-                Button {
-                    showingAISettings = true
-                } label: {
-                    Label("AI configuration", systemImage: "slider.horizontal.3")
-                }
-                .font(.system(size: 11, weight: .semibold))
-                .buttonStyle(.plain)
-                .foregroundStyle(accent)
-                #endif
             }
             .padding(13)
             .background(.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
@@ -625,6 +648,27 @@ struct ContentView: View {
                     .padding(.top, 14)
             }
 
+            if let modelProgress = modelDownloadStatus.progress {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Downloading on-device AI model")
+                            .font(.system(size: 12, weight: .semibold))
+                        Spacer()
+                        Text("\(Int(modelProgress * 100))%")
+                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                            .monospacedDigit()
+                    }
+                    ProgressView(value: modelProgress)
+                    Text("This is a one-time download. OPAL verifies the file before using it.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(muted)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.white, in: RoundedRectangle(cornerRadius: 9))
+                .padding(.top, 14)
+            }
+
             if let research {
                 resultsPanel(research)
                     .padding(.top, 28)
@@ -648,7 +692,7 @@ struct ContentView: View {
 
     private var connectionReadyMessage: String {
         #if os(macOS)
-        "The local Python research engine is responding."
+        "Local research engine ready. AI analysis stays on this device; a fallback model may download automatically on first use."
         #else
         "Connected to the OPAL research service."
         #endif
@@ -678,7 +722,11 @@ struct ContentView: View {
                     HStack(spacing: 7) {
                         if isExporting { ProgressView().controlSize(.small) }
                         else { Image(systemName: "tablecells") }
+                        #if os(macOS)
                         Text("Export Excel")
+                        #else
+                        Text("Export JSON")
+                        #endif
                     }
                     .font(.system(size: 12, weight: .semibold))
                     .padding(.horizontal, 12)
@@ -691,10 +739,43 @@ struct ContentView: View {
 
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 10)], spacing: 10) {
                 metricCard("Sources discovered", value: result.counts["sources_discovered"])
+                metricCard("Sources reviewed", value: result.counts["sources_reviewed"])
+                metricCard("Full-text sources", value: result.counts["full_text_sources"])
+                metricCard("Abstract-only", value: result.counts["abstract_only_sources"])
                 metricCard("Topic-relevant", value: result.counts["topic_relevant_sources"])
+                metricCard("Uncertain relevance", value: result.counts["uncertain_relevance_sources"])
                 metricCard("Opinion sources", value: result.counts["sources_with_opinions"])
                 metricCard("Opinion statements", value: result.counts["opinion_statements"])
             }
+
+            if !result.publicationYearCounts.isEmpty {
+                resultSection("Studies by publication year", count: result.publicationYearCounts.reduce(0) { $0 + $1.count }) {
+                    Chart(result.publicationYearCounts) { item in
+                        BarMark(
+                            x: .value("Year", item.label),
+                            y: .value("Studies", item.count)
+                        )
+                    }
+                    .frame(height: 170)
+                    .chartYAxisLabel("Studies")
+                    .accessibilityLabel("Number of retrieved studies by publication year")
+                }
+            }
+
+            if !result.evidenceTypeCounts.isEmpty {
+                resultSection("Verified evidence by type", count: result.evidenceTypeCounts.reduce(0) { $0 + $1.count }) {
+                    Chart(result.evidenceTypeCounts) { item in
+                        BarMark(
+                            x: .value("Verified sources", item.count),
+                            y: .value("Evidence type", item.label)
+                        )
+                    }
+                    .frame(height: max(130, CGFloat(result.evidenceTypeCounts.count) * 34))
+                    .chartXAxisLabel("Verified source passages")
+                    .accessibilityLabel("Verified evidence passages by evidence type")
+                }
+            }
+
             if !result.coverageNote.isEmpty {
                 Text(result.coverageNote)
                     .font(.system(size: 10))
@@ -814,7 +895,17 @@ struct ContentView: View {
                             Link("Open available PDF", destination: pdf)
                                 .font(.system(size: 10, weight: .medium))
                         }
-                        if !source.abstract.isEmpty {
+                        if !source.reviewedTextExcerpt.isEmpty {
+                            Text(source.reviewedTextType == "open_access_pdf_text"
+                                 ? "Reviewed full-text excerpt"
+                                 : "Reviewed abstract excerpt")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(muted)
+                            Text(source.reviewedTextExcerpt)
+                                .font(.system(size: 11))
+                                .foregroundStyle(muted)
+                                .lineLimit(6)
+                        } else if !source.abstract.isEmpty {
                             Text(source.abstract)
                                 .font(.system(size: 11))
                                 .foregroundStyle(muted)
@@ -986,19 +1077,15 @@ struct ContentView: View {
         do {
             try await EngineRuntime.shared.ensureRunning()
             engineConnected = true
-            engineMessage = "The local Python research engine is ready."
+            engineMessage = "Local research engine ready. AI analysis stays on this device; a fallback model may download automatically on first use."
         } catch {
             engineConnected = false
             engineMessage = error.localizedDescription
             requestError = error.localizedDescription
         }
         #else
-        guard EngineAPI.isConfigured else {
-            engineConnected = false
-            engineMessage = "iOS app ready. A secure OPAL research service must be connected."
-            return
-        }
-        await refreshEngineStatus()
+        engineConnected = true
+        engineMessage = "On-device research is ready. Scholarly records are retrieved online; AI analysis stays on this iPhone. A fallback model may download automatically on first use."
         #endif
     }
 
@@ -1007,24 +1094,14 @@ struct ContentView: View {
         do {
             try await EngineRuntime.shared.ensureRunning()
             engineConnected = true
-            engineMessage = "The local Python research engine is ready."
+            engineMessage = "Local research engine ready. AI analysis stays on this device; a fallback model may download automatically on first use."
         } catch {
             engineConnected = false
             engineMessage = error.localizedDescription
         }
         #else
-        guard EngineAPI.isConfigured else {
-            engineConnected = false
-            engineMessage = "No OPAL HTTPS service is configured for this iPhone."
-            return
-        }
-        do {
-            engineConnected = try await EngineAPI.checkHealth()
-            engineMessage = engineConnected ? "Connected to the OPAL research service." : "The OPAL service did not respond."
-        } catch {
-            engineConnected = false
-            engineMessage = error.localizedDescription
-        }
+        engineConnected = true
+        engineMessage = "On-device research is ready. Scholarly records are retrieved online; AI analysis stays on this iPhone. A fallback model may download automatically on first use."
         #endif
     }
 
@@ -1038,11 +1115,17 @@ struct ContentView: View {
         do {
             #if os(macOS)
             try await EngineRuntime.shared.ensureRunning()
-            #else
-            guard EngineAPI.isConfigured else { throw EngineError.remoteNotConfigured }
             #endif
             engineConnected = true
-            let data = try await EngineAPI.runResearch(question: trimmedQuestion, mode: mode.rawValue.lowercased())
+            let data: Data
+            #if os(macOS)
+            data = try await EngineAPI.runResearch(question: trimmedQuestion, mode: mode.rawValue.lowercased())
+            #else
+            data = try await OPALNativeIOSResearchEngine.shared.runResearch(
+                question: trimmedQuestion,
+                mode: mode.rawValue.lowercased()
+            )
+            #endif
             research = try ResearchPayload(data: data)
             engineConnected = true
             engineMessage = connectionReadyMessage
@@ -1057,7 +1140,11 @@ struct ContentView: View {
         isExporting = true
         requestError = nil
         do {
+            #if os(macOS)
             let data = try await EngineAPI.exportReport(rawResearchData: result.rawData)
+            #else
+            let data = result.rawData
+            #endif
             exportDocument = ExcelReportDocument(data: data)
             showingFileExporter = true
         } catch {
@@ -1120,7 +1207,7 @@ struct ContentView: View {
 
 
 private struct ExcelReportDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [UTType(filenameExtension: "xlsx") ?? .data] }
+    static var readableContentTypes: [UTType] { [UTType(filenameExtension: "xlsx") ?? .data, .json] }
     let data: Data
 
     init(data: Data) {

@@ -2,7 +2,7 @@ name: Apple app build
 
 on:
   push:
-    branches: ["opal-macos-clean-sync"]
+    branches: ["opal-macos-clean-sync", "feature/native-on-device-ai"]
     paths:
       - "macOS/**"
       - "backend/**"
@@ -26,7 +26,43 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Report build runner architecture
+        run: |
+          echo "Runner architecture: $(uname -m)"
+          xcodebuild -version
       - name: Build OPAL for macOS
-        run: xcodebuild -project macOS/OPAL.xcodeproj -scheme OPAL -sdk macosx -configuration Debug CODE_SIGNING_ALLOWED=NO build
-      - name: Build OPAL for iOS Simulator
-        run: xcodebuild -project macOS/OPAL.xcodeproj -target "OPAL iOS" -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
+        id: build_macos
+        run: xcodebuild -project macOS/OPAL.xcodeproj -scheme OPAL -sdk macosx -configuration Debug -derivedDataPath "$RUNNER_TEMP/OPALMacDerivedData" CODE_SIGNING_ALLOWED=NO build
+      - name: Sign and package macOS app for testing
+        if: steps.build_macos.outcome == 'success'
+        run: |
+          APP_PATH="$RUNNER_TEMP/OPALMacDerivedData/Build/Products/Debug/OPAL.app"
+          test -d "$APP_PATH"
+          codesign --force --deep --sign - "$APP_PATH"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$RUNNER_TEMP/OPAL-macOS-testing.zip"
+      - name: Upload macOS testing app
+        if: steps.build_macos.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: OPAL-macOS-testing-app
+          path: ${{ runner.temp }}/OPAL-macOS-testing.zip
+          if-no-files-found: error
+          retention-days: 14
+      - name: Build OPAL for iOS device
+        id: build_ios
+        if: always()
+        run: xcodebuild -project macOS/OPAL.xcodeproj -scheme "OPAL iOS" -sdk iphoneos -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/OPALDerivedData" SWIFT_INCLUDE_PATHS="$RUNNER_TEMP/OPALDerivedData/SourcePackages/checkouts/llama.swift/build/Debug-iphoneos" CODE_SIGNING_ALLOWED=NO build
+      - name: Package unsigned iOS device app
+        if: steps.build_ios.outcome == 'success'
+        run: |
+          APP_PATH="$RUNNER_TEMP/OPALDerivedData/Build/Products/Debug-iphoneos/OPAL iOS.app"
+          test -d "$APP_PATH"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$RUNNER_TEMP/OPAL-iOS-device-unsigned.zip"
+      - name: Upload unsigned iOS device app
+        if: steps.build_ios.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: OPAL-iOS-device-unsigned
+          path: ${{ runner.temp }}/OPAL-iOS-device-unsigned.zip
+          if-no-files-found: error
+          retention-days: 14
