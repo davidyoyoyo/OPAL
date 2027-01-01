@@ -123,7 +123,7 @@ The current branch now contains:
 - explicit iOS report counts for retrieved full-text sources versus abstract-only sources, with source coverage notes that disclose bounded PDF extraction and fallback behavior;
 - cross-study iOS synthesis now receives only exact quote-verified findings, survey results, and qualitative opinions (not contextual/irrelevant records or model-generated summaries); the overview and every key point must cite valid source IDs from that verified set;
 - iOS report evidence fields display the exact matched source quotation rather than an AI-generated paraphrase, so generated summaries cannot be mistaken for source text;
-- GDELT DOC 2.0 news discovery on iOS, retaining headlines and links as unreviewed metadata rather than treating headlines as opinion evidence;
+- GDELT DOC 2.0 news discovery on iOS, retaining only nonempty-title HTTPS records and deduplicating by URL; headlines and links remain unreviewed metadata rather than opinion evidence, and discovered-source counts reflect only the valid retained records;
 - a visible percentage/progress indicator for managed model downloads, shared across the app UI;
 - bounded automatic retries for transient model-download network failures, with cancellation respected and failed partial downloads never installed;
 - native iOS JSON report export while native Excel generation is still pending;
