@@ -31,7 +31,7 @@
     };
     A10000000000000000000006 /* OPAL sources */ = {
       isa = PBXGroup;
-      children = (A10000000000000000000009, A1000000000000000000000A, A10000000000000000000020, A10000000000000000000022);
+      children = (A10000000000000000000009, A1000000000000000000000A, A10000000000000000000020, A10000000000000000000022, A10000000000000000000024);
       path = OPAL;
       sourceTree = "<group>";
     };
@@ -43,20 +43,23 @@
     };
     A10000000000000000000020 /* AISettings.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AISettings.swift; sourceTree = "<group>"; };
     A10000000000000000000022 /* EngineRuntime.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineRuntime.swift; sourceTree = "<group>"; };
+    A10000000000000000000024 /* OPALModelStore.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OPALModelStore.swift; sourceTree = "<group>"; };
     A10000000000000000000009 /* OPALApp.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OPALApp.swift; sourceTree = "<group>"; };
     A1000000000000000000000A /* ContentView.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
     A10000000000000000000016 /* OPAL iOS.app */ = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "OPAL iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
     A10000000000000000000008 /* OPAL.app */ = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OPAL.app; sourceTree = BUILT_PRODUCTS_DIR; };
     A10000000000000000000021 /* AISettings.swift in Sources */ = { isa = PBXBuildFile; fileRef = A10000000000000000000020; };
     A10000000000000000000023 /* EngineRuntime.swift in Sources */ = { isa = PBXBuildFile; fileRef = A10000000000000000000022; };
+    A10000000000000000000025 /* OPALModelStore.swift in Sources */ = { isa = PBXBuildFile; fileRef = A10000000000000000000024; };
+    A10000000000000000000026 /* OPALModelStore.swift in iOS Sources */ = { isa = PBXBuildFile; fileRef = A10000000000000000000024; };
     A1000000000000000000000B /* OPALApp.swift in Sources */ = { isa = PBXBuildFile; fileRef = A10000000000000000000009; };
     A10000000000000000000017 /* OPALApp.swift in iOS Sources */ = { isa = PBXBuildFile; fileRef = A10000000000000000000009; };
     A10000000000000000000018 /* ContentView.swift in iOS Sources */ = { isa = PBXBuildFile; fileRef = A1000000000000000000000A; };
     A1000000000000000000000C /* ContentView.swift in Sources */ = { isa = PBXBuildFile; fileRef = A1000000000000000000000A; };
-    A10000000000000000000019 /* iOS Sources phase */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000017, A10000000000000000000018); runOnlyForDeploymentPostprocessing = 0; };
+    A10000000000000000000019 /* iOS Sources phase */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000017, A10000000000000000000018, A10000000000000000000026); runOnlyForDeploymentPostprocessing = 0; };
     A1000000000000000000001A /* iOS Frameworks phase */ = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
     A1000000000000000000001B /* iOS Resources phase */ = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-    A1000000000000000000000D /* Sources phase */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A1000000000000000000000B, A1000000000000000000000C, A10000000000000000000021, A10000000000000000000023); runOnlyForDeploymentPostprocessing = 0; };
+    A1000000000000000000000D /* Sources phase */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A1000000000000000000000B, A1000000000000000000000C, A10000000000000000000021, A10000000000000000000023, A10000000000000000000025); runOnlyForDeploymentPostprocessing = 0; };
     A1000000000000000000000E /* Frameworks phase */ = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
     A1000000000000000000000F /* Resources phase */ = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
     A10000000000000000000015 /* Bundle OPAL Python engine */ = {
