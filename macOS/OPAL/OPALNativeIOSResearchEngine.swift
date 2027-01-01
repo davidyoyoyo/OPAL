@@ -195,22 +195,40 @@ final class OPALNativeIOSResearchEngine {
         }
 
         let reviewByID = Dictionary(reviews.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let opinions = reviews.filter {
+        // AI-extracted evidence is not reportable until its quotation is found
+        // verbatim in the retrieved abstract. This blocks unsupported model
+        // paraphrases and invented opinion/survey evidence from entering counts.
+        let verifiedReviews = reviews.filter { review in
+            guard let quote = review.exactEvidenceQuote,
+                  !quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  let abstract = studies.first(where: { $0.id == review.id })?.abstract else {
+                return false
+            }
+            return abstract.range(of: quote, options: [.caseInsensitive]) != nil
+        }
+        let verifiedReviewByID = Dictionary(
+            verifiedReviews.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let opinions = verifiedReviews.filter {
             $0.evidenceType == "qualitative_opinion"
                 && !["no_opinion", "not_applicable", "unclear"].contains($0.stance ?? "unclear")
         }
-        let findings = reviews.filter { ["research_finding", "survey_result"].contains($0.evidenceType) }
+        let findings = verifiedReviews.filter {
+            ["research_finding", "survey_result"].contains($0.evidenceType)
+        }
 
         let synthesis = await makeSynthesis(question: cleanedQuestion, studies: studies, reviews: reviews, provider: provider)
         var sourceRows: [[String: Any]] = studies.map { study in
             let review = reviewByID[study.id]
+            let verifiedReview = verifiedReviewByID[study.id]
             return [
                 "source_id": study.id,
                 "title": study.title,
                 "url": study.url,
                 "source_type": "scholarly",
                 "topic_relevance": review == nil ? "not_reviewed" : (review?.evidenceType == "irrelevant" ? "not_relevant" : "relevant"),
-                "opinion_status": review == nil ? "not_reviewed" : (review?.evidenceType == "qualitative_opinion" || review?.evidenceType == "survey_result" ? "opinion_or_survey_evidence" : "no_opinion_found_in_abstract"),
+                "opinion_status": review == nil ? "not_reviewed" : (verifiedReview == nil ? "no_verified_evidence_quote" : (verifiedReview?.evidenceType == "qualitative_opinion" || verifiedReview?.evidenceType == "survey_result" ? "opinion_or_survey_evidence" : "no_opinion_found_in_abstract")),
                 "abstract": study.abstract ?? "",
                 "content_status": study.abstract == nil ? "metadata_only" : "abstract",
                 "access_status": study.isOpenAccess == true ? "open_access" : "unknown_or_closed",
@@ -261,7 +279,7 @@ final class OPALNativeIOSResearchEngine {
                 "evidence_id": review.id,
                 "source_title": study?.title ?? "",
                 "source_url": study?.url ?? "",
-                "text": review.exactEvidenceQuote ?? review.summary,
+                "text": review.exactEvidenceQuote ?? "",
                 "stance": review.stance ?? "unclear",
                 "target": review.topic ?? cleanedQuestion,
                 "confidence": review.confidence ?? 0,
@@ -271,7 +289,7 @@ final class OPALNativeIOSResearchEngine {
             ]
         }
 
-        let surveyRows: [[String: Any]] = reviews.filter { $0.evidenceType == "survey_result" }.map { review in
+        let surveyRows: [[String: Any]] = verifiedReviews.filter { $0.evidenceType == "survey_result" }.map { review in
             let study = studies.first { $0.id == review.id }
             return [
                 "study_title": study?.title ?? "",
@@ -347,7 +365,7 @@ final class OPALNativeIOSResearchEngine {
                 "reviewed_abstracts": reviews.count
             ],
             "source_opinion_review": [
-                "note": "The on-device model reviewed up to \(reviewLimit) abstracts in batches. No full-text review was performed. Unreviewed sources are not counted as having no opinions."
+                "note": "The on-device model reviewed up to \(reviewLimit) abstracts in batches. Extracted findings and opinions are included only when their exact evidence quote can be matched against the retrieved abstract. No full-text review was performed. Unreviewed sources are not counted as having no opinions."
             ]
         ]
 
