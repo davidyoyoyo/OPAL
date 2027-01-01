@@ -445,7 +445,7 @@ final class OPALNativeIOSResearchEngine {
             "abstract_only_sources": studies.filter { $0.fullText == nil && $0.abstract != nil }.count,
             "topic_relevant_sources": reviews.filter { !["irrelevant", "unclear"].contains($0.evidenceType) }.count,
             "uncertain_relevance_sources": reviews.filter { $0.evidenceType == "unclear" }.count,
-            "sources_with_opinions": Set(opinions.map(\\.id)).count,
+            "sources_with_opinions": Set(opinions.map(\.id)).count,
             "opinion_statements": opinions.count
         ]
         let metadata: [String: Any] = [
@@ -466,7 +466,7 @@ final class OPALNativeIOSResearchEngine {
             "reviewed_abstracts": reviews.count
         ]
         let sourceOpinionReview: [String: Any] = [
-            "note": "The on-device model attempted to review up to \\(reviewLimit) source passages in batches: retrieved open-access PDF text where available, otherwise indexed abstracts. \\(successfulReviewBatches) batches succeeded and \\(failedReviewBatches) failed. PDF retrieval is bounded and best-effort. Extracted findings and opinions are included only when their exact evidence quote can be matched against the retrieved passage. Unreviewed sources are not counted as having no opinions."
+            "note": "The on-device model attempted to review up to \(reviewLimit) source passages in batches: retrieved open-access PDF text where available, otherwise indexed abstracts. \(successfulReviewBatches) batches succeeded and \(failedReviewBatches) failed. PDF retrieval is bounded and best-effort. Extracted findings and opinions are included only when their exact evidence quote can be matched against the retrieved passage. Unreviewed sources are not counted as having no opinions."
         ]
         let discussionAnalysis: [String: Any] = [
             "note": discussionMessage,
