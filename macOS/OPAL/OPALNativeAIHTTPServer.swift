@@ -66,32 +66,33 @@ final class OPALNativeAIHTTPServer {
     private func receiveRequest(_ connection: NWConnection, accumulated: Data) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) {
             [weak self] data, _, isComplete, error in
-            var combined = accumulated
-            if let data { combined.append(data) }
+            Task { @MainActor in
+                guard let self else { return }
+                var combined = accumulated
+                if let data { combined.append(data) }
 
-            if let error {
-                self?.sendError(connection, status: 400, message: error.localizedDescription)
-                return
-            }
+                if let error {
+                    self.sendError(connection, status: 400, message: error.localizedDescription)
+                    return
+                }
 
-            do {
-                if let request = try Self.parseRequest(combined) {
-                    Task { @MainActor in
-                        await self?.process(request, on: connection)
+                do {
+                    if let request = try Self.parseRequest(combined) {
+                        await self.process(request, on: connection)
+                        return
                     }
-                    return
+                    if isComplete {
+                        self.sendError(connection, status: 400, message: "Incomplete HTTP request.")
+                        return
+                    }
+                    if combined.count > 1_100_000 {
+                        self.sendError(connection, status: 413, message: "Request body is too large.")
+                        return
+                    }
+                    self.receiveRequest(connection, accumulated: combined)
+                } catch {
+                    self.sendError(connection, status: 400, message: error.localizedDescription)
                 }
-                if isComplete {
-                    self?.sendError(connection, status: 400, message: "Incomplete HTTP request.")
-                    return
-                }
-                if combined.count > 1_100_000 {
-                    self?.sendError(connection, status: 413, message: "Request body is too large.")
-                    return
-                }
-                self?.receiveRequest(connection, accumulated: combined)
-            } catch {
-                self?.sendError(connection, status: 400, message: error.localizedDescription)
             }
         }
     }
