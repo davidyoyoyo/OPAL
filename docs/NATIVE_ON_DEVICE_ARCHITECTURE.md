@@ -6,7 +6,35 @@ Status: implementation plan for `feature/native-on-device-ai`
 
 OPAL should be a native macOS and iOS application with internet-connected research retrieval and on-device AI analysis. It must not require users to install Ollama, start a terminal process, configure API keys, or pay for AI inference.
 
+The app owns the complete setup lifecycle: runtime selection, model download, checksum verification, updates, storage, recovery, and cleanup. The user should not need to manage model files or launch a separate service.
+
 The AI provider must be replaceable behind one app-owned interface. Search connectors, document extraction, evidence validation, statistics, and report generation must remain separate from the model implementation.
+
+## OS compatibility policy
+
+Broad compatibility is a core requirement. Do not make the app require the newest OS merely to use the newest AI runtime.
+
+The repository currently declares:
+- iOS deployment target: **17.0**
+- macOS deployment target: **14.0**
+- Swift language mode: **5**
+
+Keep these minimum deployment targets for now. Do not raise them until every dependency and the full app have been checked against the proposed new floor. Newer frameworks must be isolated behind compile-time module checks and runtime availability checks.
+
+The compatibility matrix is:
+
+| Platform | Preferred AI path | Fallback |
+|---|---|---|
+| iOS 26+ on a device where Apple's model reports available | Apple Foundation Models | OPAL-managed local model |
+| macOS 26+ on a device where Apple's model reports available | Apple Foundation Models | OPAL-managed local model |
+| iOS 17–25 | OPAL-managed local model | Retrieval and deterministic analysis without AI if the device cannot run a supported model |
+| macOS 14–25 | OPAL-managed local model | Retrieval and deterministic analysis without AI if the device cannot run a supported model |
+
+Apple Foundation Models must be referenced only in code guarded by `canImport(FoundationModels)` and availability annotations/checks for iOS 26 and macOS 26. Check `SystemLanguageModel.default.availability` at runtime; OS version and device model alone do not prove that the model is ready. Respect its runtime context-size information and chunk long documents accordingly.
+
+Do not assume a particular model variant, memory budget, language, region, or model readiness from a device name. If Apple reports unavailable, automatically select the OPAL-managed local model when the device can run it. Do not silently fall back to a hosted AI service.
+
+The current Xcode project uses Swift 5 mode. Keep new code compatible with that mode unless the project is deliberately migrated and validated.
 
 ## Key discovery: Apple Foundation Models should be the first-choice runtime
 
@@ -14,20 +42,19 @@ Use Apple's `FoundationModels` framework through `SystemLanguageModel` when avai
 
 Reasons:
 - It is a native Swift API available to both macOS and iOS apps.
-- Its on-device model is managed by the operating system, so OPAL does not need to bundle or separately download model weights.
+- Its on-device model is managed by the operating system, so OPAL does not need to bundle or separately download model weights for this path.
 - It supports guided/structured generation using Swift types, which fits OPAL's evidence-extraction schemas.
-- It supports tool calling and text understanding.
 - Local inference does not require an OPAL API key or per-request provider bill.
 
-Use only `SystemLanguageModel` for the default private/local path. Do not silently route to Private Cloud Compute or another hosted model.
+Use only the on-device model path for the default private/local experience. Do not silently route to Private Cloud Compute or another hosted model.
 
 ### Availability and constraints
 
-- The app must check `SystemLanguageModel.default.availability` at runtime. Do not assume that a device model is ready just because the hardware is compatible.
+- The app must check `SystemLanguageModel.default.availability` at runtime.
 - Availability depends on hardware, OS version, region, language settings, available storage, and whether Apple's model has finished preparing/downloading.
 - Apple updates the system model over OS releases. Prompt behavior and output quality can therefore change; retain extraction tests and schema validation.
 - Context size is finite and varies by device/model/OS. Read the runtime context-size value where available and process documents in chunks.
-- Apple Intelligence language support is not universal. The current supported-language list does not include Romanian. OPAL must not assume Apple Foundation Models is available for Romanian-configured devices or that Romanian document extraction is equivalent to English.
+- Apple Intelligence language support is not universal. Test English and Romanian separately. Never assume that the Apple model supports Romanian just because the OS supports Romanian; if the required language is unavailable or quality is inadequate, use the multilingual fallback.
 - A supported device may still report the model as unavailable. Provide a clear state and a fallback path.
 
 Official references:
@@ -36,24 +63,29 @@ Official references:
 - https://developer.apple.com/documentation/foundationmodels/generating-swift-data-structures-with-guided-generation
 - https://support.apple.com/ro-ro/121115
 
-## Fallback runtime
+## OPAL-managed local model runtime
 
-Keep a second provider interface for a downloadable GGUF model executed by an embedded llama.cpp runtime.
+The fallback is an embedded native inference runtime, initially evaluating llama.cpp with GGUF models on both macOS and iOS.
 
-Candidate for a low-storage fallback benchmark: Qwen3 0.6B GGUF, Apache-2.0 licensed. The upstream ggml-org repository lists a Q4_0 artifact at about 429 MB. Do not hard-code this as the final model until it passes OPAL's extraction benchmark.
+OPAL should:
+- download model data into its own Application Support storage, not ask the user to install a runtime;
+- show model size, required free space, progress, pause/cancel, retry, and verification state;
+- pin model revisions and verify SHA-256 before activation;
+- keep model licences and attribution with the installed model;
+- update models safely without deleting the last working version first;
+- retain a working model if an update fails;
+- offer a clear storage-management action to remove optional model files;
+- select a model profile based on platform capabilities and available memory;
+- resume or safely restart interrupted downloads;
+- never download executable code as a substitute for the signed app runtime.
 
-- Download the model on demand into the app's Application Support storage.
-- Pin the exact model revision and file, verify its SHA-256 checksum, and keep the model licence/attribution with the app.
-- Never download executable code as a substitute for the signed app runtime.
-- Make the fallback removable from OPAL settings to reclaim storage.
-- Use the same input/output schemas as the Apple provider.
+Do not lock the app to the original 0.6B / approximately 429 MB candidate. That was only a small initial benchmark candidate, not an accepted quality target. The user prioritizes reliable research extraction over minimizing storage. Benchmark multilingual models in multiple sizes and quantizations (including several-billion-parameter options) for accuracy, context, speed, memory pressure, and storage on the actual M2 MacBook Air (8 GB) and iPhone 17 Pro. Choose a suitable default for each device class; do not assume one model size is appropriate for both.
 
-Reference:
-- https://huggingface.co/ggml-org/Qwen3-0.6B-GGUF
+A larger model may require several GB of storage and substantial RAM. Explain this before download and make setup automatic after the user approves the storage/download request. The app must not claim that a model is available until checksum verification and a load test succeed.
 
 ## Shared AI contract
 
-Create a platform-neutral Swift interface (in a shared Swift package or shared source target) for:
+Create a platform-neutral Swift interface for:
 - checking provider availability and reporting why it is unavailable;
 - structured question interpretation;
 - evidence/opinion extraction from one bounded text passage;
@@ -71,7 +103,7 @@ The current branch `feature/research-engine-overhaul` contains:
 - Cloudflare credentials stored in a macOS Keychain settings view;
 - a shared SwiftUI iOS target, but no equivalent local Python engine on iOS.
 
-Therefore, adding an on-device model alone will not make the complete iOS app independent. The long-term architecture needs a shared native research core, or an explicitly designed platform-compatible engine layer, so both apps can run retrieval, document processing, AI analysis, verification, and reporting independently.
+The current iOS target calls an HTTPS API configured through `OPAL_API_BASE_URL`; no deployed service is part of this repository. Therefore, adding an on-device model alone will not make the complete iOS app independent. The long-term architecture needs a shared native research core, or an explicitly designed platform-compatible engine layer, so both apps can run retrieval, document processing, AI analysis, verification, and reporting independently.
 
 Do not delete the working Python backend during the migration. Keep the existing macOS path working until the native path has feature parity and tests.
 
@@ -81,20 +113,22 @@ Do not delete the working Python backend during the migration. Keep the existing
 - Work only on `feature/native-on-device-ai`, based on `feature/research-engine-overhaul`.
 - Preserve the existing UI, report ordering, research connectors, and tests.
 - Do not edit user-local Xcode workspace state or overwrite local project-file changes.
+- Preserve current iOS 17 / macOS 14 deployment targets until compatibility is verified.
 - Record baseline build/test status before migration.
 
 ### Phase 1 — shared native AI foundation
 - Add a shared Swift AI provider contract.
-- Implement an Apple Foundation Models adapter with availability checks and structured output.
+- Implement an Apple Foundation Models adapter with compile-time and runtime availability checks.
 - Add an extraction test corpus with known source passages and expected fields.
 - Verify exact-quote matching and reject unsupported/invalid claims.
 - Add a provider status model for ready, downloading/not-ready, unsupported device/OS/language, and failure.
 
 ### Phase 2 — app-managed fallback
 - Integrate llama.cpp as a native library for macOS and iOS.
-- Implement signed-app-owned model download, checksum verification, version pinning, progress, cancellation, retry, and deletion.
-- Benchmark candidate model sizes and quantizations before selecting the default.
-- Keep local model weights outside the app executable bundle in Application Support.
+- Implement app-managed model download, checksum verification, version pinning, progress, cancellation, retry, and deletion.
+- Benchmark multilingual candidate models at multiple sizes and quantizations on the actual target devices before selecting defaults.
+- Keep model weights outside the app executable bundle in Application Support.
+- Ensure older supported OS versions can use this fallback without importing Foundation Models.
 
 ### Phase 3 — connect research pipeline
 - Replace the Cloudflare-only dependency with the provider contract.
@@ -110,7 +144,8 @@ Do not delete the working Python backend during the migration. Keep the existing
 - Ensure iOS research is performed by the device itself; do not make iOS merely a remote viewer for the Mac.
 
 ### Phase 5 — acceptance tests
-- Mac M2 / 8 GB: availability, latency, memory pressure, battery/thermal behavior, storage.
+- Build on the minimum supported OS versions as well as current OS versions.
+- Mac M2 / 8 GB: availability, latency, memory pressure, thermal behavior, storage.
 - iPhone 17 Pro: availability, latency, memory pressure, background interruption/resume, storage.
 - English and Romanian document samples, clearly distinguishing model unavailability from low-confidence extraction.
 - Known survey passages with exact wording, sample size, denominators, and percentages.
