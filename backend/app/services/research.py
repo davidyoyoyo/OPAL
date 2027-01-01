@@ -374,7 +374,14 @@ def find_duplicate_candidates(items: list[RawSourceItem]) -> list[dict]:
     return candidates
 
 
-async def run_research(query: str, registry: SourceRegistry, *, search_query: str | None = None, limit: int = 100) -> dict:
+async def run_research(
+    query: str,
+    registry: SourceRegistry,
+    *,
+    search_query: str | None = None,
+    search_queries: list[str] | None = None,
+    limit: int = 100,
+) -> dict:
     adapters = registry.get_all()
     if not adapters:
         return {
@@ -398,26 +405,76 @@ async def run_research(query: str, registry: SourceRegistry, *, search_query: st
             },
         }
 
-    # AI may provide a concise topic for provider retrieval; deterministic
-    # relevance screening always uses the user's original question below.
-    request = SourceQuery(query=(search_query or query), limit=max(1, min(limit, 100)))
-    async def bounded_search(adapter):
-        # A stalled provider must not hold the entire search open indefinitely.
-        # Providers can fail independently; successful sources are still kept.
+    # Fan out over a small, planner-generated query set. Keep the aggregate
+    # per-provider request budget near the original limit rather than multiplying
+    # it by the number of variants.
+    planned_queries = search_queries or [search_query or query]
+    normalized_queries: list[str] = []
+    seen_queries: set[str] = set()
+    for candidate in planned_queries:
+        value = str(candidate or "").strip()
+        key = value.casefold()
+        if value and key not in seen_queries:
+            normalized_queries.append(value[:500])
+            seen_queries.add(key)
+        if len(normalized_queries) >= 6:
+            break
+    if not normalized_queries:
+        normalized_queries = [search_query or query]
+
+    total_limit = max(1, min(limit, 100))
+    per_query_limit = max(1, (total_limit + len(normalized_queries) - 1) // len(normalized_queries))
+
+    async def bounded_search(adapter, provider_query: str):
+        request = SourceQuery(query=provider_query, limit=per_query_limit)
         return await asyncio.wait_for(adapter.search(request), timeout=20.0)
 
-    results = await asyncio.gather(
-        *(bounded_search(adapter) for adapter in adapters),
+    async def search_provider(adapter):
+        responses = await asyncio.gather(
+            *(bounded_search(adapter, provider_query) for provider_query in normalized_queries),
+            return_exceptions=True,
+        )
+        records: list[RawSourceItem] = []
+        provider_failures: list[dict[str, str]] = []
+        for provider_query, response in zip(normalized_queries, responses):
+            if isinstance(response, Exception):
+                provider_failures.append({
+                    "source": adapter.name,
+                    "query": provider_query,
+                    "error": str(response),
+                })
+            else:
+                records.extend(response)
+        return records, provider_failures
+
+    provider_responses = await asyncio.gather(
+        *(search_provider(adapter) for adapter in adapters),
         return_exceptions=True,
     )
 
     candidate_records: list[RawSourceItem] = []
     failures: list[dict[str, str]] = []
-    for adapter, result in zip(adapters, results):
-        if isinstance(result, Exception):
-            failures.append({"source": adapter.name, "error": str(result)})
+    for adapter, response in zip(adapters, provider_responses):
+        if isinstance(response, Exception):
+            failures.append({"source": adapter.name, "error": str(response)})
             continue
-        candidate_records.extend(result)
+        records, provider_failures = response
+        candidate_records.extend(records)
+        failures.extend(provider_failures)
+
+    # A page found by several query variants is one discovered record, not
+    # several sources. Keep provider identity separate because different
+    # providers can expose different metadata for the same URL.
+    deduplicated_records: list[RawSourceItem] = []
+    seen_records: set[tuple[str, str]] = set()
+    for item in candidate_records:
+        canonical_url = (item.url or "").split("#", 1)[0].rstrip("/").casefold()
+        key = (item.provider.casefold(), canonical_url or str(item.provider_record_id or ""))
+        if key in seen_records:
+            continue
+        seen_records.add(key)
+        deduplicated_records.append(item)
+    candidate_records = deduplicated_records
 
     # Keep a ledger of every discovered record. Topical relevance and
     # question-answer relevance are different: a pizza manufacturing paper
@@ -466,15 +523,12 @@ async def run_research(query: str, registry: SourceRegistry, *, search_query: st
         role = classify_relevance(query, item)
         if role is None:
             continue
-        # If duplicate provider records share a title, retain the strongest
-        # relevance classification rather than whichever provider ran last.
         if relevance_by_title.get(item.title) != "direct_answer" or role == "direct_answer":
             relevance_by_title[item.title] = role
     relevant_records = [
         item for item in candidate_records
         if relevance_by_title.get(item.title) is not None
     ]
-    # Direct-answer studies appear before explanatory context in the workspace.
     relevant_records.sort(
         key=lambda item: 0 if relevance_by_title.get(item.title) == "direct_answer" else 1
     )
@@ -493,10 +547,9 @@ async def run_research(query: str, registry: SourceRegistry, *, search_query: st
     return {
         "status": search_status,
         "query": query,
+        "search_queries": normalized_queries,
         "studies": [{**study.model_dump(mode="json"), "evidence_role": next((relevance_by_title.get(item.title) for item in relevant_records if item.title == study.title), None)} for study in studies],
         "findings": findings,
-        # No survey connector currently supplies validated distributions. Keep
-        # this empty until source adapters return question-level survey data.
         "survey_results": [],
         "duplicate_candidates": duplicate_candidates,
         "sources_searched": [adapter.name for adapter in adapters],
