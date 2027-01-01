@@ -107,6 +107,23 @@ The current iOS target calls an HTTPS API configured through `OPAL_API_BASE_URL`
 
 Do not delete the working Python backend during the migration. Keep the existing macOS path working until the native path has feature parity and tests.
 
+## Implementation progress
+
+The current branch now contains:
+- a shared Swift provider contract;
+- an Apple Foundation Models adapter behind `canImport(FoundationModels)` and iOS/macOS 26 availability checks;
+- runtime readiness and requested-language checks before selecting Apple's model;
+- a private Application Support model store that stages downloads and verifies exact byte count and SHA-256 before installation;
+- Xcode target membership for the model store on both macOS and iOS.
+
+Not implemented yet:
+- the llama.cpp runtime dependency and inference adapter;
+- a pinned model catalogue and automatic first-run download flow;
+- the bridge from the Python research pipeline to the native provider;
+- the native iOS research engine.
+
+The model store is infrastructure only at this stage; it does not yet download a model automatically or run inference. No model is currently selected as the production default. The branch has not yet passed an Xcode build, so compilation must be verified before treating these changes as release-ready.
+
 ## Implementation phases
 
 ### Phase 0 — inspect and protect
