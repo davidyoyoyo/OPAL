@@ -25,6 +25,26 @@ struct OPALModelArtifact: Sendable {
     }
 }
 
+private final class OPALModelDownloadProgressDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    private let onProgress: @Sendable (Double) -> Void
+
+    init(onProgress: @escaping @Sendable (Double) -> Void) {
+        self.onProgress = onProgress
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        downloadTask: URLSessionDownloadTask,
+        didWriteData bytesWritten: Int64,
+        totalBytesWritten: Int64,
+        totalBytesExpectedToWrite: Int64
+    ) {
+        guard totalBytesExpectedToWrite > 0 else { return }
+        let fraction = min(max(Double(totalBytesWritten) / Double(totalBytesExpectedToWrite), 0), 1)
+        onProgress(fraction)
+    }
+}
+
 enum OPALModelStoreError: LocalizedError {
     case invalidArtifact
     case missingApplicationSupport
@@ -79,7 +99,10 @@ actor OPALModelStore {
 
     /// Downloads a model into Application Support. The returned URL is only
     /// provided after the complete file passes both size and checksum checks.
-    func install(_ artifact: OPALModelArtifact) async throws -> URL {
+    func install(
+        _ artifact: OPALModelArtifact,
+        onProgress: @escaping @Sendable (Double) -> Void = { _ in }
+    ) async throws -> URL {
         guard artifact.isValid else { throw OPALModelStoreError.invalidArtifact }
 
         if let existing = try installedModelURL(for: artifact) {
@@ -112,7 +135,11 @@ actor OPALModelStore {
             try? fileManager.removeItem(at: staging)
         }
 
-        let (temporaryURL, response) = try await URLSession.shared.download(from: artifact.downloadURL)
+        let progressDelegate = OPALModelDownloadProgressDelegate(onProgress: onProgress)
+        let (temporaryURL, response) = try await URLSession.shared.download(
+            from: artifact.downloadURL,
+            delegate: progressDelegate
+        )
         guard let http = response as? HTTPURLResponse,
               (200..<300).contains(http.statusCode) else {
             throw URLError(.badServerResponse)
