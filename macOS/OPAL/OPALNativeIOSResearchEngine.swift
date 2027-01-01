@@ -217,7 +217,7 @@ final class OPALNativeIOSResearchEngine {
         var reviews: [EvidenceReview] = []
         var successfulReviewBatches = 0
         var failedReviewBatches = 0
-        let groups = stride(from: 0, to: reviewable.count, by: 3)
+        let groups: [Int] = Array(stride(from: 0, to: reviewable.count, by: 3))
         let reviewArray = Array(reviewable)
 
         for start in groups {
