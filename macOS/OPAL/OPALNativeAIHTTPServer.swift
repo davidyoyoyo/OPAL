@@ -177,7 +177,8 @@ final class OPALNativeAIHTTPServer {
                     systemPrompt: systemPrompt,
                     userPrompt: userPrompt
                 )
-            } catch where provider.identifier == "apple-foundation-models" {
+            } catch {
+                guard provider.identifier == "apple-foundation-models" else { throw error }
                 // If Apple's system model becomes unavailable mid-session,
                 // switch to OPAL's managed local model. Never use a cloud path.
                 let fallback = OPALLlamaProvider()
