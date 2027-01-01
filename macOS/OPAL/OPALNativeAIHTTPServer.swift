@@ -171,16 +171,28 @@ final class OPALNativeAIHTTPServer {
                 return
             }
 
-            let content = try await provider.generate(
-                systemPrompt: systemPrompt,
-                userPrompt: userPrompt
-            )
+            let generatedContent: String
+            do {
+                generatedContent = try await provider.generate(
+                    systemPrompt: systemPrompt,
+                    userPrompt: userPrompt
+                )
+            } catch where provider.identifier == "apple-foundation-models" {
+                // If Apple's system model becomes unavailable mid-session,
+                // switch to OPAL's managed local model. Never use a cloud path.
+                let fallback = OPALLlamaProvider()
+                self.provider = fallback
+                generatedContent = try await fallback.generate(
+                    systemPrompt: systemPrompt,
+                    userPrompt: userPrompt
+                )
+            }
             let response: [String: Any] = [
                 "id": "opal-local-completion",
                 "object": "chat.completion",
                 "choices": [[
                     "index": 0,
-                    "message": ["role": "assistant", "content": content],
+                    "message": ["role": "assistant", "content": generatedContent],
                     "finish_reason": "stop"
                 ]]
             ]
