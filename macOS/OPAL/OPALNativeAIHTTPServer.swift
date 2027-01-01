@@ -1,6 +1,7 @@
 #if os(macOS)
 import Foundation
 import Network
+import NaturalLanguage
 
 @MainActor
 final class OPALNativeAIHTTPServer {
@@ -148,7 +149,10 @@ final class OPALNativeAIHTTPServer {
             }
 
             if provider == nil {
-                provider = OPALAIProviderFactory.makePreferredProvider(for: Locale.current)
+                let recognizer = NLLanguageRecognizer()
+                recognizer.processString(String(userPrompt.suffix(6_000)))
+                let requestedLocale = recognizer.dominantLanguage.map { Locale(identifier: $0.rawValue) } ?? Locale.current
+                provider = OPALAIProviderFactory.makePreferredProvider(for: requestedLocale)
             }
             guard let provider else {
                 sendError(connection, status: 503, message: "No local AI provider is available.")
