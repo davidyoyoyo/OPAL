@@ -241,15 +241,23 @@ final class OPALNativeIOSResearchEngine {
                 "population": review.population ?? "",
                 "geography": review.geography ?? "",
                 "field_dates": review.fieldworkPeriod ?? "",
-                "sample_size": review.sampleSize ?? NSNull(),
+                "sample_size": review.sampleSize.map { $0 as Any } ?? NSNull(),
                 "answer_option": review.stance ?? "",
                 "stance": review.stance ?? "",
-                "reported_percentage": review.percentage ?? NSNull(),
+                "reported_percentage": review.percentage.map { $0 as Any } ?? NSNull(),
                 "calculated_percentage": NSNull(),
                 "base_n": NSNull(),
                 "source_url": study?.url ?? "",
                 "method_notes": "Extracted from an abstract; verify the original study before interpreting as a population estimate."
             ]
+        }
+
+        var sourceFailures: [[String: String]] = []
+        if crossref.isEmpty {
+            sourceFailures.append(["source": "Crossref", "error": "No records returned or the service was unavailable."])
+        }
+        if openAlex.isEmpty {
+            sourceFailures.append(["source": "OpenAlex", "error": "No records returned or the service was unavailable."])
         }
 
         let discussionMessage = "Public discussion connectors are not yet included in the independent iOS research engine."
@@ -273,10 +281,7 @@ final class OPALNativeIOSResearchEngine {
                 "sources_with_opinions": Set(opinions.map(\.id)).count,
                 "opinion_statements": opinions.count
             ],
-            "source_failures": [
-                crossref.isEmpty ? ["source": "Crossref", "error": "No records returned or the service was unavailable."] : NSNull(),
-                openAlex.isEmpty ? ["source": "OpenAlex", "error": "No records returned or the service was unavailable."] : NSNull()
-            ].compactMap { $0 is NSNull ? nil : $0 },
+            "source_failures": sourceFailures,
             "survey_data_status": ["message": surveyMessage],
             "discussion_analysis": [
                 "note": discussionMessage,
