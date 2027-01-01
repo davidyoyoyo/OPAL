@@ -204,7 +204,18 @@ final class OPALNativeIOSResearchEngine {
                   let abstract = studies.first(where: { $0.id == review.id })?.abstract else {
                 return false
             }
-            return abstract.range(of: quote, options: [.caseInsensitive]) != nil
+            guard abstract.range(of: quote, options: [.caseInsensitive]) != nil else {
+                return false
+            }
+            if let percentage = review.percentage,
+               !Self.quoteContainsPercentage(percentage, in: quote) {
+                return false
+            }
+            if let sampleSize = review.sampleSize,
+               !Self.quoteContainsNumber(sampleSize, in: quote) {
+                return false
+            }
+            return true
         }
         let verifiedReviewByID = Dictionary(
             verifiedReviews.map { ($0.id, $0) },
@@ -400,6 +411,27 @@ final class OPALNativeIOSResearchEngine {
         } catch {
             return nil
         }
+    }
+
+    private static func quoteContainsPercentage(_ percentage: Double, in quote: String) -> Bool {
+        let pattern = #"([0-9]+(?:[.,][0-9]+)?)\s*(%|percent(?:age)?)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+            return false
+        }
+        let range = NSRange(quote.startIndex..<quote.endIndex, in: quote)
+        return regex.matches(in: quote, range: range).contains { match in
+            guard let numberRange = Range(match.range(at: 1), in: quote) else { return false }
+            let raw = quote[numberRange].replacingOccurrences(of: ",", with: ".")
+            guard let reported = Double(raw) else { return false }
+            return abs(reported - percentage) < 0.05
+        }
+    }
+
+    private static func quoteContainsNumber(_ number: Int, in quote: String) -> Bool {
+        let pattern = #"\b\#(number)\b"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return false }
+        let range = NSRange(quote.startIndex..<quote.endIndex, in: quote)
+        return regex.firstMatch(in: quote, range: range) != nil
     }
 
     private static func topicQuery(_ question: String) -> String {
