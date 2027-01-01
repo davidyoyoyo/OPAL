@@ -13,6 +13,7 @@ class ResearchPlan(BaseModel):
         "qualitative_themes", "general_research", "unknown"
     ]
     topic: str = Field(min_length=1, max_length=240)
+    search_queries: list[str] = Field(default_factory=list, max_length=8)
     population: str | None = Field(default=None, max_length=240)
     geography: str | None = Field(default=None, max_length=160)
     time_period: str | None = Field(default=None, max_length=160)
