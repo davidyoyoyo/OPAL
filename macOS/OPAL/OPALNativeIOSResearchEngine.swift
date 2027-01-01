@@ -682,9 +682,9 @@ final class OPALNativeIOSResearchEngine {
         // mobile memory, bandwidth, and the device's local model runtime.
         for start in stride(from: 0, to: candidateIndices.count, by: 3) {
             let batch = Array(candidateIndices[start..<min(start + 3, candidateIndices.count)])
+            let batchStudies = batch.map { index in (index, studies[index]) }
             let results = await withTaskGroup(of: (Int, String?).self) { group in
-                for index in batch {
-                    let study = studies[index]
+                for (index, study) in batchStudies {
                     group.addTask {
                         (index, await Self.downloadOpenAccessPDFText(for: study))
                     }
@@ -721,7 +721,7 @@ final class OPALNativeIOSResearchEngine {
             let maximumPDFBytes: Int64 = 25_000_000
             let delegate = OPALBoundedPDFDownloadDelegate(maximumBytes: maximumPDFBytes)
             let (temporaryURL, response) = try await URLSession.shared.download(
-                from: url,
+                for: request,
                 delegate: delegate
             )
             guard let http = response as? HTTPURLResponse,
