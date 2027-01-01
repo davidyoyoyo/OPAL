@@ -12,6 +12,7 @@ final class EngineRuntime {
     private init() {}
 
     func ensureRunning() async throws {
+        try await OPALNativeAIHTTPServer.shared.start()
         if (try? await EngineAPI.checkHealth()) == true { return }
 
         if let process, process.isRunning {
@@ -33,17 +34,13 @@ final class EngineRuntime {
 
         let child = Process()
         var childEnvironment = ProcessInfo.processInfo.environment
-        if let aiSettings = try? AISettingsKeychain.load(), aiSettings.isValid {
-            childEnvironment["OPAL_AI_PROVIDER"] = "cloudflare_workers_ai"
-            childEnvironment["CLOUDFLARE_ACCOUNT_ID"] = aiSettings.accountID
-            childEnvironment["CLOUDFLARE_API_TOKEN"] = aiSettings.apiToken
-            childEnvironment["OPAL_AI_MODEL"] = aiSettings.model
-        } else {
-            childEnvironment.removeValue(forKey: "OPAL_AI_PROVIDER")
-            childEnvironment.removeValue(forKey: "CLOUDFLARE_ACCOUNT_ID")
-            childEnvironment.removeValue(forKey: "CLOUDFLARE_API_TOKEN")
-            childEnvironment.removeValue(forKey: "OPAL_AI_MODEL")
-        }
+        // AI inference stays inside the app process. The Python research engine
+        // calls this loopback-only bridge; no hosted provider or API key is used.
+        childEnvironment["OPAL_AI_PROVIDER"] = "native_local"
+        childEnvironment["OPAL_LOCAL_AI_BASE_URL"] = "http://127.0.0.1:8765"
+        childEnvironment.removeValue(forKey: "CLOUDFLARE_ACCOUNT_ID")
+        childEnvironment.removeValue(forKey: "CLOUDFLARE_API_TOKEN")
+        childEnvironment.removeValue(forKey: "OPAL_AI_MODEL")
         child.environment = childEnvironment
         child.executableURL = executableURL
         child.currentDirectoryURL = executableURL.deletingLastPathComponent()
@@ -73,6 +70,7 @@ final class EngineRuntime {
     }
 
     func stop() {
+        OPALNativeAIHTTPServer.shared.stop()
         guard startedByThisApp, let process else { return }
         if process.isRunning {
             process.terminate()
