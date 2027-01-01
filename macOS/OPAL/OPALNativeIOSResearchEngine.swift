@@ -57,6 +57,18 @@ final class OPALNativeIOSResearchEngine {
         let message: Message
     }
 
+    private struct GDELTEnvelope: Decodable {
+        struct Article: Decodable {
+            let url: String?
+            let title: String?
+            let seendate: String?
+            let domain: String?
+            let language: String?
+            let sourcecountry: String?
+        }
+        let articles: [Article]?
+    }
+
     private struct OpenAlexEnvelope: Decodable {
         struct Work: Decodable {
             struct Authorship: Decodable {
@@ -141,8 +153,10 @@ final class OPALNativeIOSResearchEngine {
 
         async let crossrefTask = Self.searchCrossref(query: query, limit: limit)
         async let openAlexTask = Self.searchOpenAlex(query: query, limit: limit)
+        async let newsTask = Self.searchNews(query: query, limit: limit)
         let crossref = (try? await crossrefTask) ?? []
         let openAlex = (try? await openAlexTask) ?? []
+        let news = (try? await newsTask) ?? []
         let studies = Self.merge(crossref + openAlex)
         guard !studies.isEmpty else { throw OPALNativeResearchError.noSources }
 
@@ -188,7 +202,7 @@ final class OPALNativeIOSResearchEngine {
         let findings = reviews.filter { ["research_finding", "survey_result"].contains($0.evidenceType) }
 
         let synthesis = await makeSynthesis(question: cleanedQuestion, studies: studies, reviews: reviews, provider: provider)
-        let sourceRows: [[String: Any]] = studies.map { study in
+        var sourceRows: [[String: Any]] = studies.map { study in
             let review = reviewByID[study.id]
             return [
                 "source_id": study.id,
@@ -204,6 +218,30 @@ final class OPALNativeIOSResearchEngine {
                 "pdf_url": study.pdfURL ?? ""
             ]
         }
+
+        sourceRows.append(contentsOf: news.compactMap { article in
+            guard let title = article.title?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !title.isEmpty,
+                  let url = article.url,
+                  URL(string: url)?.scheme?.lowercased() == "https" else { return nil }
+            return [
+                "source_id": url,
+                "title": title,
+                "url": url,
+                "source_type": "news",
+                "topic_relevance": "not_reviewed",
+                "opinion_status": "not_reviewed",
+                "abstract": "",
+                "content_status": "metadata_only",
+                "access_status": "public_web",
+                "license": "",
+                "pdf_url": "",
+                "publisher": article.domain ?? "",
+                "published_at": article.seendate ?? "",
+                "language": article.language ?? "",
+                "source_country": article.sourcecountry ?? ""
+            ]
+        })
 
         let findingRows: [[String: Any]] = findings.map { review in
             let study = studies.first { $0.id == review.id }
@@ -259,6 +297,9 @@ final class OPALNativeIOSResearchEngine {
         if openAlex.isEmpty {
             sourceFailures.append(["source": "OpenAlex", "error": "No records returned or the service was unavailable."])
         }
+        if news.isEmpty {
+            sourceFailures.append(["source": "GDELT news", "error": "No news articles were returned for this query and time window, or the service was unavailable."])
+        }
 
         let discussionMessage = "Public discussion connectors are not yet included in the independent iOS research engine."
         let surveyMessage = surveyRows.isEmpty
@@ -275,7 +316,7 @@ final class OPALNativeIOSResearchEngine {
             "survey_results": surveyRows,
             "discussion_results": [],
             "report_counts": [
-                "sources_discovered": studies.count,
+                "sources_discovered": studies.count + news.count,
                 "sources_reviewed": reviews.count,
                 "topic_relevant_sources": reviews.filter { $0.evidenceType != "irrelevant" }.count,
                 "sources_with_opinions": Set(opinions.map(\.id)).count,
@@ -298,7 +339,7 @@ final class OPALNativeIOSResearchEngine {
                 } ?? []
             ],
             "metadata": [
-                "coverage_note": "Independent iOS engine: Crossref and OpenAlex scholarly metadata and abstracts only. It does not yet include GDELT news, public discussions, survey registries, full-text retrieval, or the Mac engine's complete source coverage."
+                "coverage_note": "Independent iOS engine: Crossref and OpenAlex scholarly metadata and abstracts, plus GDELT news article metadata. News headlines and links are discovery records only; article bodies are not fetched or classified. Public discussions, survey registries, full-text retrieval, and the Mac engine's complete source coverage are not yet included."
             ],
             "ai_processing": [
                 "status": reviews.isEmpty ? "incomplete" : "completed",
@@ -397,6 +438,26 @@ final class OPALNativeIOSResearchEngine {
                 pdfURL: nil, license: nil, isOpenAccess: nil, providers: ["crossref"]
             )
         }
+    }
+
+    private static func searchNews(query: String, limit: Int) async throws -> [GDELTEnvelope.Article] {
+        var components = URLComponents(string: "https://api.gdeltproject.org/api/v2/doc/doc")!
+        components.queryItems = [
+            URLQueryItem(name: "query", value: query),
+            URLQueryItem(name: "mode", value: "ArtList"),
+            URLQueryItem(name: "format", value: "json"),
+            URLQueryItem(name: "maxrecords", value: String(min(limit, 75))),
+            URLQueryItem(name: "timespan", value: "3m"),
+            URLQueryItem(name: "sort", value: "HybridRel")
+        ]
+        var request = URLRequest(url: components.url!)
+        request.setValue("OPALResearch/1.0 (native iOS news discovery)", forHTTPHeaderField: "User-Agent")
+        request.timeoutInterval = 35
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw URLError(.badServerResponse)
+        }
+        return try JSONDecoder().decode(GDELTEnvelope.self, from: data).articles ?? []
     }
 
     private static func searchOpenAlex(query: String, limit: Int) async throws -> [Study] {
