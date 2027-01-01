@@ -32,7 +32,7 @@ jobs:
           xcodebuild -version
       - name: Build OPAL for macOS
         id: build_macos
-        run: xcodebuild -project macOS/OPAL.xcodeproj -scheme OPAL -sdk macosx -configuration Debug -derivedDataPath "$RUNNER_TEMP/OPALMacDerivedData" CODE_SIGNING_ALLOWED=NO build
+        run: xcodebuild -project macOS/OPAL.xcodeproj -scheme OPAL -sdk macosx -configuration Debug -derivedDataPath "$RUNNER_TEMP/OPALMacDerivedData" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
       - name: Sign and package macOS app for testing
         if: steps.build_macos.outcome == 'success'
         run: |
@@ -51,7 +51,7 @@ jobs:
       - name: Build OPAL for iOS device
         id: build_ios
         if: always()
-        run: xcodebuild -project macOS/OPAL.xcodeproj -scheme "OPAL iOS" -sdk iphoneos -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/OPALDerivedData" SWIFT_INCLUDE_PATHS="$RUNNER_TEMP/OPALDerivedData/SourcePackages/checkouts/llama.swift/build/Debug-iphoneos" CODE_SIGNING_ALLOWED=NO build
+        run: xcodebuild -project macOS/OPAL.xcodeproj -scheme "OPAL iOS" -sdk iphoneos -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/OPALDerivedData" CODE_SIGNING_ALLOWED=NO build
       - name: Package unsigned iOS device app
         if: steps.build_ios.outcome == 'success'
         run: |
