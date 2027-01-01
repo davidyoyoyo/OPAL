@@ -424,19 +424,29 @@ final class OPALNativeIOSResearchEngine {
             ? "No explicit survey results were identified in the reviewed source passages. This does not mean no surveys exist."
             : "Survey-like results were extracted from reviewed source passages; original methods and denominators still require verification."
 
-        let publicationYearDistribution = Dictionary(
-            grouping: studies.compactMap { $0.year },
-            by: { $0 }
-        ).map { year, records in
+        let publicationYears = studies.compactMap { $0.year }
+        let groupedPublicationYears: [Int: [Int]] = Dictionary(
+            grouping: publicationYears,
+            by: { year in year }
+        )
+        let publicationYearDistribution: [[String: Any]] = groupedPublicationYears.map {
+            (year, records) -> [String: Any] in
             ["year": year, "count": records.count]
-        }.sorted { $0["year", default: 0] < $1["year", default: 0] }
+        }.sorted {
+            (($0["year"] as? Int) ?? 0) < (($1["year"] as? Int) ?? 0)
+        }
 
-        let evidenceTypeDistribution = Dictionary(
-            grouping: verifiedReviews.map { $0.evidenceType },
-            by: { $0 }
-        ).map { evidenceType, records in
+        let evidenceTypes = verifiedReviews.map { $0.evidenceType }
+        let groupedEvidenceTypes: [String: [String]] = Dictionary(
+            grouping: evidenceTypes,
+            by: { evidenceType in evidenceType }
+        )
+        let evidenceTypeDistribution: [[String: Any]] = groupedEvidenceTypes.map {
+            (evidenceType, records) -> [String: Any] in
             ["evidence_type": evidenceType, "count": records.count]
-        }.sorted { $0["evidence_type", default: ""] < $1["evidence_type", default: ""] }
+        }.sorted {
+            (($0["evidence_type"] as? String) ?? "") < (($1["evidence_type"] as? String) ?? "")
+        }
 
         let reportCounts: [String: Any] = [
             "sources_discovered": studies.count + validNews.count,
