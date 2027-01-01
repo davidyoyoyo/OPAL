@@ -5,7 +5,7 @@ from openpyxl import load_workbook
 from app.reports.workbook import build_report_workbook
 
 
-def test_workbook_keeps_reviewed_sources_separate_from_opinions():
+def test_workbook_is_data_first_and_keeps_source_links_last():
     payload = {
         "query": "What do people think about oat milk?",
         "counts": {
@@ -23,25 +23,33 @@ def test_workbook_keeps_reviewed_sources_separate_from_opinions():
                 "url": "https://example.org/oat-milk",
                 "review_status": "reviewed",
                 "topic_relevance": "relevant",
-                "opinion_status": "none_found",
-            }
+                "opinion_status": "no_opinion_found",
+            },
+            {
+                "source_id": "s2",
+                "title": "Oat milk opinions",
+                "url": "https://example.org/opinions",
+                "opinion_status": "opinion_found",
+            },
         ],
         "opinions": [],
     }
 
-    content = build_report_workbook(payload)
-    workbook = load_workbook(BytesIO(content), data_only=True)
+    workbook = load_workbook(BytesIO(build_report_workbook(payload)), data_only=True)
 
-    overview = workbook["Overview"]
-    assert overview["B8"].value == 12
-    assert overview["B11"].value == 3
-    assert overview["B12"].value == 7
-    assert overview["B13"].value is None
+    assert workbook.sheetnames[0] == "Research dashboard"
+    assert workbook.sheetnames[-1] == "Sources"
+    dashboard = workbook["Research dashboard"]
+    assert dashboard["B8"].value == 12
+    assert dashboard["B11"].value == 3
+    assert dashboard["B12"].value == 7
+    assert dashboard["B13"].value is None
 
-    source = workbook["Sources"]
-    assert source.max_row == 2
-    assert source["I2"].value == "none_found"
-    assert workbook["Opinion evidence"].max_row == 1
+    sources = workbook["Sources"]
+    assert sources.max_row == 3
+    assert sources.max_column == 1
+    assert sources["A2"].value == "https://example.org/oat-milk"
+    assert sources["A3"].value == "https://example.org/opinions"
 
 
 def test_workbook_keeps_reported_and_calculated_survey_percentages_separate():
@@ -61,9 +69,10 @@ def test_workbook_keeps_reported_and_calculated_survey_percentages_separate():
     assert sheet["J2"].value == 44.8
     assert sheet["K2"].value == 45.0
     assert sheet["L2"].value == 100
+    assert workbook["Sources"]["A2"].value == "https://example.org/survey"
 
 
-def test_discussion_chart_is_built_only_from_supplied_counts():
+def test_discussion_chart_uses_only_supplied_counts_and_is_on_dashboard():
     payload = {
         "query": "Public discussion",
         "discussion_distribution": [
@@ -72,12 +81,11 @@ def test_discussion_chart_is_built_only_from_supplied_counts():
         ],
     }
     workbook = load_workbook(BytesIO(build_report_workbook(payload)))
-    assert len(workbook["Overview"]._charts) == 1
+    assert len(workbook["Research dashboard"]._charts) == 1
     assert workbook["Discussion sample"]["B2"].value == 6
 
 
-
-def test_workbook_groups_domains_and_exports_raw_discussion_posts():
+def test_workbook_exports_raw_discussion_posts_and_deduplicates_source_links():
     payload = {
         "query": "What do people think about oat milk?",
         "sources": [
@@ -103,15 +111,21 @@ def test_workbook_groups_domains_and_exports_raw_discussion_posts():
             "stance": "support",
             "analysis_confidence": 0.9,
         }],
+        "opinions": [{
+            "evidence_id": "e1",
+            "source_url": "https://news.example.org/oat-milk",
+            "text": "I prefer oat milk.",
+            "stance": "support",
+        }],
     }
     workbook = load_workbook(BytesIO(build_report_workbook(payload)), data_only=True)
-
-    domains = workbook["Source domains"]
-    assert domains.max_row == 2
-    assert domains["A2"].value == "news.example.org"
-    assert domains["B2"].value == 2
-    assert domains["C2"].value == 1
 
     posts = workbook["Discussion posts"]
     assert posts["D2"].value == "I prefer oat milk."
     assert posts["G2"].value == "support"
+
+    sources = workbook["Sources"]
+    assert sources.max_row == 4
+    assert sources["A2"].value == "https://news.example.org/oat-milk"
+    assert sources["A3"].value == "https://news.example.org/oat-milk-2"
+    assert sources["A4"].value == "https://bsky.app/profile/example/post/1"
