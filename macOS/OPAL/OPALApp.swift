@@ -3,6 +3,14 @@ import SwiftUI
 import FoundationModels
 #endif
 
+@MainActor
+final class OPALModelDownloadStatus: ObservableObject {
+    static let shared = OPALModelDownloadStatus()
+    @Published var progress: Double?
+
+    private init() {}
+}
+
 /// Shared contract for local AI providers. The research engine will use this
 /// boundary instead of depending directly on one model vendor or framework.
 @MainActor
