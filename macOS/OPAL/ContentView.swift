@@ -342,6 +342,7 @@ struct ContentView: View {
     @State private var research: ResearchPayload?
     @State private var exportDocument: ExcelReportDocument?
     @State private var showingFileExporter = false
+    @StateObject private var modelDownloadStatus = OPALModelDownloadStatus.shared
 
     private let ink = Color(red: 0.12, green: 0.16, blue: 0.22)
     private let muted = Color(red: 0.43, green: 0.48, blue: 0.55)
@@ -613,6 +614,27 @@ struct ContentView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.red.opacity(0.06), in: RoundedRectangle(cornerRadius: 9))
                     .padding(.top, 14)
+            }
+
+            if let modelProgress = modelDownloadStatus.progress {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Downloading on-device AI model")
+                            .font(.system(size: 12, weight: .semibold))
+                        Spacer()
+                        Text("\(Int(modelProgress * 100))%")
+                            .font(.system(size: 12, weight: .medium, design: .rounded))
+                            .monospacedDigit()
+                    }
+                    ProgressView(value: modelProgress)
+                    Text("This is a one-time download. OPAL verifies the file before using it.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(muted)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.white, in: RoundedRectangle(cornerRadius: 9))
+                .padding(.top, 14)
             }
 
             if let research {
