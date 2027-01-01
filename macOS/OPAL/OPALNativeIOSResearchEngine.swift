@@ -263,8 +263,11 @@ final class OPALNativeIOSResearchEngine {
         // unsupported paraphrases and invented opinion/survey evidence.
         let verifiedReviews = reviews.filter { review in
             guard let quote = review.exactEvidenceQuote,
-                  !quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  let sourceText = studies.first(where: { $0.id == review.id }).flatMap { $0.fullText ?? $0.abstract } else {
+                  !quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                return false
+            }
+            let matchingStudy = studies.first(where: { $0.id == review.id })
+            guard let sourceText = matchingStudy?.fullText ?? matchingStudy?.abstract else {
                 return false
             }
             guard sourceText.range(of: quote, options: [.caseInsensitive]) != nil else {
@@ -384,23 +387,25 @@ final class OPALNativeIOSResearchEngine {
             ]
         }
 
-        let surveyRows: [[String: Any]] = verifiedReviews.filter { $0.evidenceType == "survey_result" }.map { review in
+        let surveyReviews = verifiedReviews.filter { $0.evidenceType == "survey_result" }
+        let surveyRows: [[String: Any]] = surveyReviews.map { review in
             let study = studies.first { $0.id == review.id }
-            return [
+            var row: [String: Any] = [
                 "study_title": study?.title ?? "",
                 "question": cleanedQuestion,
                 "population": review.population ?? "",
                 "geography": review.geography ?? "",
                 "field_dates": review.fieldworkPeriod ?? "",
-                "sample_size": review.sampleSize.map { $0 as Any } ?? NSNull(),
                 "answer_option": review.stance ?? "",
                 "stance": review.stance ?? "",
-                "reported_percentage": review.percentage.map { $0 as Any } ?? NSNull(),
                 "calculated_percentage": NSNull(),
                 "base_n": NSNull(),
                 "source_url": study?.url ?? "",
                 "method_notes": "Extracted from source text; verify the original study methods and denominator before interpreting as a population estimate."
             ]
+            row["sample_size"] = review.sampleSize.map { NSNumber(value: $0) } ?? NSNull()
+            row["reported_percentage"] = review.percentage.map { NSNumber(value: $0) } ?? NSNull()
+            return row
         }
 
         var sourceFailures: [[String: String]] = []
@@ -433,6 +438,50 @@ final class OPALNativeIOSResearchEngine {
             ["evidence_type": evidenceType, "count": records.count]
         }.sorted { $0["evidence_type", default: ""] < $1["evidence_type", default: ""] }
 
+        let reportCounts: [String: Any] = [
+            "sources_discovered": studies.count + validNews.count,
+            "sources_reviewed": reviews.count,
+            "full_text_sources": studies.filter { $0.fullText != nil }.count,
+            "abstract_only_sources": studies.filter { $0.fullText == nil && $0.abstract != nil }.count,
+            "topic_relevant_sources": reviews.filter { !["irrelevant", "unclear"].contains($0.evidenceType) }.count,
+            "uncertain_relevance_sources": reviews.filter { $0.evidenceType == "unclear" }.count,
+            "sources_with_opinions": Set(opinions.map(\\.id)).count,
+            "opinion_statements": opinions.count
+        ]
+        let metadata: [String: Any] = [
+            "coverage_note": "Independent iOS engine: Crossref and OpenAlex scholarly metadata and abstracts, with bounded first-pages text extraction from selected OpenAlex-marked open-access PDFs, plus GDELT news article metadata. PDF retrieval is best-effort and capped by file size, pages, and extracted characters; unavailable PDFs fall back to abstracts. News headlines and links are discovery records only; article bodies are not fetched or classified. Public discussions, survey registries, and the Mac engine's complete source coverage are not yet included."
+        ]
+        let aiProcessing: [String: Any] = [
+            "status": !reviewArray.isEmpty && failedReviewBatches == 0 && reviews.count == reviewArray.count
+                ? "completed"
+                : (reviews.isEmpty ? "incomplete" : "partial"),
+            "provider": provider.identifier,
+            "attempted_batches": groups.count,
+            "successful_batches": successfulReviewBatches,
+            "failed_batches": failedReviewBatches,
+            "reviewable_sources": reviewArray.count,
+            "reviewed_sources": reviews.count,
+            "missing_review_results": max(reviewArray.count - reviews.count, 0),
+            "verified_sources": verifiedReviews.count,
+            "reviewed_abstracts": reviews.count
+        ]
+        let sourceOpinionReview: [String: Any] = [
+            "note": "The on-device model attempted to review up to \\(reviewLimit) source passages in batches: retrieved open-access PDF text where available, otherwise indexed abstracts. \\(successfulReviewBatches) batches succeeded and \\(failedReviewBatches) failed. PDF retrieval is bounded and best-effort. Extracted findings and opinions are included only when their exact evidence quote can be matched against the retrieved passage. Unreviewed sources are not counted as having no opinions."
+        ]
+        let discussionAnalysis: [String: Any] = [
+            "note": discussionMessage,
+            "stance_distribution": []
+        ]
+        let evidenceSynthesis: [String: Any] = [
+            "overview": synthesis?.overview ?? "The retrieved scholarly records are listed below. A cross-study synthesis could not be generated for this run.",
+            "key_points": synthesis?.keyPoints.map { point in
+                [
+                    "text": point.text,
+                    "source_title": studies.first(where: { point.sourceIDs.contains($0.id) })?.title ?? "",
+                    "source_url": studies.first(where: { point.sourceIDs.contains($0.id) })?.url ?? ""
+                ]
+            } ?? []
+        ]
         let result: [String: Any] = [
             "status": "completed",
             "question": cleanedQuestion,
@@ -444,52 +493,14 @@ final class OPALNativeIOSResearchEngine {
             "discussion_results": [],
             "publication_year_distribution": publicationYearDistribution,
             "evidence_type_distribution": evidenceTypeDistribution,
-            "report_counts": [
-                "sources_discovered": studies.count + validNews.count,
-                "sources_reviewed": reviews.count,
-                "full_text_sources": studies.filter { $0.fullText != nil }.count,
-                "abstract_only_sources": studies.filter { $0.fullText == nil && $0.abstract != nil }.count,
-                "topic_relevant_sources": reviews.filter { !["irrelevant", "unclear"].contains($0.evidenceType) }.count,
-                "uncertain_relevance_sources": reviews.filter { $0.evidenceType == "unclear" }.count,
-                "sources_with_opinions": Set(opinions.map(\.id)).count,
-                "opinion_statements": opinions.count
-            ],
+            "report_counts": reportCounts,
             "source_failures": sourceFailures,
             "survey_data_status": ["message": surveyMessage],
-            "discussion_analysis": [
-                "note": discussionMessage,
-                "stance_distribution": []
-            ],
-            "evidence_synthesis": [
-                "overview": synthesis?.overview ?? "The retrieved scholarly records are listed below. A cross-study synthesis could not be generated for this run.",
-                "key_points": synthesis?.keyPoints.map { point in
-                    [
-                        "text": point.text,
-                        "source_title": studies.first(where: { point.sourceIDs.contains($0.id) })?.title ?? "",
-                        "source_url": studies.first(where: { point.sourceIDs.contains($0.id) })?.url ?? ""
-                    ]
-                } ?? []
-            ],
-            "metadata": [
-                "coverage_note": "Independent iOS engine: Crossref and OpenAlex scholarly metadata and abstracts, with bounded first-pages text extraction from selected OpenAlex-marked open-access PDFs, plus GDELT news article metadata. PDF retrieval is best-effort and capped by file size, pages, and extracted characters; unavailable PDFs fall back to abstracts. News headlines and links are discovery records only; article bodies are not fetched or classified. Public discussions, survey registries, and the Mac engine's complete source coverage are not yet included."
-            ],
-            "ai_processing": [
-                "status": !reviewArray.isEmpty && failedReviewBatches == 0 && reviews.count == reviewArray.count
-                    ? "completed"
-                    : (reviews.isEmpty ? "incomplete" : "partial"),
-                "provider": provider.identifier,
-                "attempted_batches": groups.count,
-                "successful_batches": successfulReviewBatches,
-                "failed_batches": failedReviewBatches,
-                "reviewable_sources": reviewArray.count,
-                "reviewed_sources": reviews.count,
-                "missing_review_results": max(reviewArray.count - reviews.count, 0),
-                "verified_sources": verifiedReviews.count,
-                "reviewed_abstracts": reviews.count
-            ],
-            "source_opinion_review": [
-                "note": "The on-device model attempted to review up to \(reviewLimit) source passages in batches: retrieved open-access PDF text where available, otherwise indexed abstracts. \(successfulReviewBatches) batches succeeded and \(failedReviewBatches) failed. PDF retrieval is bounded and best-effort. Extracted findings and opinions are included only when their exact evidence quote can be matched against the retrieved passage. Unreviewed sources are not counted as having no opinions."
-            ]
+            "discussion_analysis": discussionAnalysis,
+            "evidence_synthesis": evidenceSynthesis,
+            "metadata": metadata,
+            "ai_processing": aiProcessing,
+            "source_opinion_review": sourceOpinionReview
         ]
 
         guard JSONSerialization.isValidJSONObject(result) else { throw OPALNativeResearchError.invalidResponse }
