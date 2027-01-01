@@ -77,7 +77,7 @@ private struct AppleFoundationModelsProvider: OPALAIProvider {
         guard model.isAvailable else { throw OPALAIProviderError.appleModelUnavailable }
 
         // A new session per request keeps independent research tasks isolated.
-        let session = LanguageModelSession(model: model, instructions: systemPrompt)
+        let session = LanguageModelSession(instructions: systemPrompt)
         let response = try await session.respond(to: userPrompt)
         let content = response.content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !content.isEmpty else { throw OPALAIProviderError.emptyResponse }
