@@ -29,4 +29,5 @@ jobs:
       - name: Build OPAL for macOS
         run: xcodebuild -project macOS/OPAL.xcodeproj -scheme OPAL -sdk macosx -configuration Debug CODE_SIGNING_ALLOWED=NO build
       - name: Build OPAL for iOS device
+        if: always()
         run: xcodebuild -project macOS/OPAL.xcodeproj -target "OPAL iOS" -sdk iphoneos -configuration Debug CODE_SIGNING_ALLOWED=NO build
