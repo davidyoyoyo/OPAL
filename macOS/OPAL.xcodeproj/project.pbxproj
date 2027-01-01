@@ -13,6 +13,7 @@
       hasScannedForEncodings = 0;
       knownRegions = (en, Base);
       mainGroup = A10000000000000000000003;
+      packageReferences = (A10000000000000000000035 /* llama.swift */,);
       productRefGroup = A10000000000000000000004;
       projectDirPath = "";
       projectRoot = "";
