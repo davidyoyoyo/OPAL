@@ -5,8 +5,12 @@ final class OPALLlamaProvider: OPALAIProvider {
     let identifier = "llama.cpp"
     private let profile: OPALModelProfile
 
-    init(profile: OPALModelProfile = OPALModelCatalog.qwen3FourB) {
-        self.profile = profile
+    init(profile: OPALModelProfile? = nil) {
+        #if os(iOS)
+        self.profile = profile ?? OPALModelCatalog.qwen3OnePointSevenB
+        #else
+        self.profile = profile ?? OPALModelCatalog.qwen3FourB
+        #endif
     }
 
     /// The first call downloads the pinned model into OPAL's Application
