@@ -197,7 +197,7 @@ final class OPALNativeIOSResearchEngine {
         // Keep only one model result for each abstract actually submitted. This
         // prevents hallucinated IDs and duplicate batch outputs from inflating
         // the reviewed-source count or affecting report classifications.
-        let expectedReviewIDs = Set(reviewArray.map(\\.id))
+        let expectedReviewIDs = Set(reviewArray.map(\.id))
         var seenReviewIDs = Set<String>()
         reviews = reviews.filter { review in
             expectedReviewIDs.contains(review.id) && seenReviewIDs.insert(review.id).inserted
