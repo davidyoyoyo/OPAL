@@ -301,7 +301,13 @@ async def research(request: ResearchRequest) -> dict:
     discussion_review_limit = 25 if is_deep else 10
 
     research_result, survey_search, discussion_search = await asyncio.gather(
-        run_research(question, source_registry, search_query=retrieval_topic, limit=source_limit),
+        run_research(
+            question,
+            source_registry,
+            search_query=retrieval_topic,
+            **({"search_queries": plan.search_queries} if plan and plan.search_queries else {}),
+            limit=source_limit,
+        ),
         run_survey_search(SurveyQuery(question=question, limit=survey_limit), survey_registry),
         run_discussion_search(
             DiscussionQuery(question=question, topic=retrieval_topic, limit=discussion_limit),
