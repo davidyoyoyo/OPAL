@@ -43,6 +43,14 @@ private final class OPALModelDownloadProgressDelegate: NSObject, URLSessionDownl
         let fraction = min(max(Double(totalBytesWritten) / Double(totalBytesExpectedToWrite), 0), 1)
         onProgress(fraction)
     }
+
+    func urlSession(
+        _ session: URLSession,
+        downloadTask: URLSessionDownloadTask,
+        didFinishDownloadingTo location: URL
+    ) {
+        // The async URLSession API owns the temporary file and returns its URL.
+    }
 }
 
 enum OPALModelStoreError: LocalizedError {
