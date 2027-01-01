@@ -120,7 +120,8 @@ The current branch now contains:
 - a loopback-only Swift HTTP bridge on macOS, with a Python provider adapter so the existing Python research pipeline can call native local inference;
 - an independent first-stage iOS research engine that searches Crossref and OpenAlex, deduplicates scholarly records, reviews abstracts with the on-device model, and returns a data-first research payload;
 - deterministic verification of each extracted iOS finding/opinion quote against its source abstract, including checks that reported percentages and sample sizes actually appear in the quoted text;
-- cross-study iOS synthesis now receives only quote-verified evidence, and each generated key point is discarded unless it cites only valid source IDs from that verified set;
+- cross-study iOS synthesis now receives only exact quote-verified findings, survey results, and qualitative opinions (not contextual/irrelevant records or model-generated summaries); the overview and every key point must cite valid source IDs from that verified set;
+- iOS report evidence fields display the exact matched source quotation rather than an AI-generated paraphrase, so generated summaries cannot be mistaken for source text;
 - GDELT DOC 2.0 news discovery on iOS, retaining headlines and links as unreviewed metadata rather than treating headlines as opinion evidence;
 - a visible percentage/progress indicator for managed model downloads, shared across the app UI;
 - bounded automatic retries for transient model-download network failures, with cancellation respected and failed partial downloads never installed;
