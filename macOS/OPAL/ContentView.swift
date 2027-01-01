@@ -347,6 +347,14 @@ struct ContentView: View {
     private let muted = Color(red: 0.43, green: 0.48, blue: 0.55)
     private let accent = Color(red: 0.20, green: 0.40, blue: 0.76)
 
+    private var exportContentType: UTType {
+        #if os(macOS)
+        UTType(filenameExtension: "xlsx") ?? .data
+        #else
+        .json
+        #endif
+    }
+
     var body: some View {
         Group {
             if horizontalSizeClass == .compact {
@@ -363,13 +371,8 @@ struct ContentView: View {
         .fileExporter(
             isPresented: $showingFileExporter,
             document: exportDocument,
-            #if os(macOS)
-            contentType: UTType(filenameExtension: "xlsx") ?? .data,
+            contentType: exportContentType,
             defaultFilename: "opal-research-report"
-            #else
-            contentType: .json,
-            defaultFilename: "opal-research-report"
-            #endif
         ) { result in
             if case .failure(let error) = result {
                 requestError = "Excel export failed: \(error.localizedDescription)"
