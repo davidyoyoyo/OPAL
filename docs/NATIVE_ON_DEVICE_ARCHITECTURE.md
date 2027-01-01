@@ -119,6 +119,7 @@ The current branch now contains:
 - an Application Support model store that verifies SHA-256 before activation and checks available storage before downloading (3 GB reserve for the Mac profile, 2 GB for the iOS profile);
 - a loopback-only Swift HTTP bridge on macOS, with a Python provider adapter so the existing Python research pipeline can call native local inference;
 - an independent first-stage iOS research engine that searches Crossref and OpenAlex, deduplicates scholarly records, reviews abstracts with the on-device model, and returns a data-first research payload;
+- deterministic verification of each extracted iOS finding/opinion quote against its source abstract, including checks that reported percentages and sample sizes actually appear in the quoted text;
 - GDELT DOC 2.0 news discovery on iOS, retaining headlines and links as unreviewed metadata rather than treating headlines as opinion evidence;
 - a visible percentage/progress indicator for managed model downloads, shared across the app UI;
 - bounded automatic retries for transient model-download network failures, with cancellation respected and failed partial downloads never installed;
@@ -126,7 +127,7 @@ The current branch now contains:
 - a Python test that rejects non-loopback AI endpoints;
 - Xcode target membership for the model store, llama.cpp runtime, and providers on both app targets.
 
-The Mac app and iOS device target both passed complete Xcode builds on checkpoint `98f33071` and again on commit `c3c71af2`; backend tests also passed on `c3c71af2`. The subsequent automatic-retry change is awaiting CI validation. Neither platform has yet passed a real physical-device inference and end-to-end research run. The iOS engine is independent of a hosted OPAL research service for its initial scholarly and news-discovery workflow, but it does not yet have source parity with the Mac engine.
+The Mac app and iOS device target both passed complete Xcode builds on checkpoint `98f33071` and again on commit `c3c71af2`; backend tests also passed on `c3c71af2`. The subsequent automatic-retry change is awaiting CI validation. Neither platform has yet passed a real physical-device inference and end-to-end research run. The iOS report now excludes model-extracted findings, opinions, and survey rows unless the exact quote matches the retrieved abstract; reported percentages and sample sizes must also be present in that quote. The iOS engine is independent of a hosted OPAL research service for its initial scholarly and news-discovery workflow, but it does not yet have source parity with the Mac engine.
 
 Still incomplete:
 - iOS support for public discussions, survey registries, full-text retrieval, and the complete Mac evidence pipeline (GDELT headline/link discovery is implemented, but article bodies are not fetched or analyzed);
