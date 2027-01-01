@@ -121,16 +121,17 @@ The current branch now contains:
 - an independent first-stage iOS research engine that searches Crossref and OpenAlex, deduplicates scholarly records, reviews abstracts with the on-device model, and returns a data-first research payload;
 - GDELT DOC 2.0 news discovery on iOS, retaining headlines and links as unreviewed metadata rather than treating headlines as opinion evidence;
 - a visible percentage/progress indicator for managed model downloads, shared across the app UI;
+- bounded automatic retries for transient model-download network failures, with cancellation respected and failed partial downloads never installed;
 - native iOS JSON report export while native Excel generation is still pending;
 - a Python test that rejects non-loopback AI endpoints;
 - Xcode target membership for the model store, llama.cpp runtime, and providers on both app targets.
 
-The Mac app and iOS device target both passed a complete Xcode build on checkpoint `98f33071`. The latest changes adding GDELT discovery and model-download progress are being validated in CI. Neither platform has yet passed a real physical-device inference and end-to-end research run. The iOS engine is independent of a hosted OPAL research service for its initial scholarly and news-discovery workflow, but it does not yet have source parity with the Mac engine.
+The Mac app and iOS device target both passed complete Xcode builds on checkpoint `98f33071` and again on commit `c3c71af2`; backend tests also passed on `c3c71af2`. The subsequent automatic-retry change is awaiting CI validation. Neither platform has yet passed a real physical-device inference and end-to-end research run. The iOS engine is independent of a hosted OPAL research service for its initial scholarly and news-discovery workflow, but it does not yet have source parity with the Mac engine.
 
 Still incomplete:
 - iOS support for public discussions, survey registries, full-text retrieval, and the complete Mac evidence pipeline (GDELT headline/link discovery is implemented, but article bodies are not fetched or analyzed);
 - native iOS Excel export;
-- model download cancellation and robust background/resume behavior (percentage progress is now surfaced in the app UI);
+- explicit user-facing pause/cancel controls and robust background/resume behavior (transient network failures now receive up to three automatic attempts; interrupted downloads safely restart on the next attempt rather than resuming byte-for-byte);
 - on-device memory/performance benchmarks and English/Romanian extraction quality tests;
 - full end-to-end verification of local inference and research on both physical devices.
 
