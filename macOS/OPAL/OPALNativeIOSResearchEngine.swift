@@ -457,14 +457,16 @@ final class OPALNativeIOSResearchEngine {
                 "coverage_note": "Independent iOS engine: Crossref and OpenAlex scholarly metadata and abstracts, with bounded first-pages text extraction from selected OpenAlex-marked open-access PDFs, plus GDELT news article metadata. PDF retrieval is best-effort and capped by file size, pages, and extracted characters; unavailable PDFs fall back to abstracts. News headlines and links are discovery records only; article bodies are not fetched or classified. Public discussions, survey registries, and the Mac engine's complete source coverage are not yet included."
             ],
             "ai_processing": [
-                "status": failedReviewBatches == 0 && reviews.count == reviewArray.count
+                "status": !reviewArray.isEmpty && failedReviewBatches == 0 && reviews.count == reviewArray.count
                     ? "completed"
                     : (reviews.isEmpty ? "incomplete" : "partial"),
                 "provider": provider.identifier,
                 "attempted_batches": groups.count,
                 "successful_batches": successfulReviewBatches,
                 "failed_batches": failedReviewBatches,
+                "reviewable_sources": reviewArray.count,
                 "reviewed_sources": reviews.count,
+                "missing_review_results": max(reviewArray.count - reviews.count, 0),
                 "verified_sources": verifiedReviews.count,
                 "reviewed_abstracts": reviews.count
             ],
