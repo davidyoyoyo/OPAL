@@ -11,6 +11,7 @@ struct OPALModelArtifact: Sendable {
     let downloadURL: URL
     let expectedSHA256: String
     let expectedByteCount: Int64?
+    let minimumFreeSpaceBytes: Int64
 
     var isValid: Bool {
         !identifier.isEmpty
@@ -27,6 +28,7 @@ struct OPALModelArtifact: Sendable {
 enum OPALModelStoreError: LocalizedError {
     case invalidArtifact
     case missingApplicationSupport
+    case insufficientStorage(required: Int64, available: Int64)
     case unexpectedFileSize(expected: Int64, actual: Int64)
     case checksumMismatch
     case destinationAlreadyExists
@@ -37,6 +39,8 @@ enum OPALModelStoreError: LocalizedError {
             return "OPAL rejected invalid model download metadata."
         case .missingApplicationSupport:
             return "OPAL could not locate its private model storage directory."
+        case .insufficientStorage(let required, let available):
+            return "OPAL needs at least \(required / 1_000_000_000) GB free to install this model, but only \(available / 1_000_000_000) GB is available."
         case .unexpectedFileSize(let expected, let actual):
             return "The model download was incomplete (expected \(expected) bytes, received \(actual))."
         case .checksumMismatch:
@@ -82,7 +86,17 @@ actor OPALModelStore {
             return existing
         }
 
-        let directory = try modelDirectory()
+        let supportDirectory = try modelDirectory()
+        let attributes = try fileManager.attributesOfFileSystem(forPath: supportDirectory.path)
+        let availableSpace = (attributes[.systemFreeSize] as? NSNumber)?.int64Value ?? 0
+        guard availableSpace >= artifact.minimumFreeSpaceBytes else {
+            throw OPALModelStoreError.insufficientStorage(
+                required: artifact.minimumFreeSpaceBytes,
+                available: availableSpace
+            )
+        }
+
+        let directory = supportDirectory
             .appendingPathComponent(artifact.identifier, isDirectory: true)
         try fileManager.createDirectory(
             at: directory,
