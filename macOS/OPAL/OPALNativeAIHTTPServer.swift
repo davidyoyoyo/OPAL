@@ -3,6 +3,19 @@ import Foundation
 import Network
 import NaturalLanguage
 
+private final class OPALContinuationGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var hasResumed = false
+
+    func claimResume() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !hasResumed else { return false }
+        hasResumed = true
+        return true
+    }
+}
+
 @MainActor
 final class OPALNativeAIHTTPServer {
     static let shared = OPALNativeAIHTTPServer()
@@ -35,9 +48,9 @@ final class OPALNativeAIHTTPServer {
             }
         }
 
-        let boundPort: NWEndpoint.Port = try await withCheckedThrowingContinuation { continuation in
-            let lock = NSLock()
-            var resumed = false
+        let boundPort: NWEndpoint.Port = try await withCheckedThrowingContinuation {
+            (continuation: CheckedContinuation<NWEndpoint.Port, Error>) in
+            let resumeGate = OPALContinuationGate()
             newListener.stateUpdateHandler = { state in
                 let result: Result<NWEndpoint.Port, Error>?
                 switch state {
@@ -55,12 +68,7 @@ final class OPALNativeAIHTTPServer {
                     result = nil
                 }
 
-                lock.lock()
-                let shouldResume = !resumed && result != nil
-                if shouldResume { resumed = true }
-                lock.unlock()
-
-                guard shouldResume, let result else { return }
+                guard let result, resumeGate.claimResume() else { return }
                 switch result {
                 case .success(let port):
                     continuation.resume(returning: port)
