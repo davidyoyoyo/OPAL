@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter
 from io import BytesIO
-import json
 from typing import Any
-from urllib.parse import urlparse
 
 from openpyxl import Workbook
 from openpyxl.chart import BarChart, Reference
@@ -20,18 +18,10 @@ def _text(value: Any) -> str:
     return str(value)
 
 
-def _domain(url: str) -> str:
-    try:
-        return (urlparse(url).hostname or "").removeprefix("www.")
-    except ValueError:
-        return ""
-
-
 def _sheet(workbook: Workbook, title: str, headers: list[str]):
     ws = workbook.create_sheet(title)
     ws.append(headers)
     ws.freeze_panes = "A2"
-    ws.auto_filter.ref = "A1:A1"
     for cell in ws[1]:
         cell.font = Font(bold=True, color="FFFFFF")
         cell.fill = PatternFill("solid", fgColor="24476B")
@@ -54,103 +44,81 @@ def _finish_sheet(ws) -> None:
 
 
 def build_report_workbook(report: dict[str, Any]) -> bytes:
-    """Create a traceable XLSX report. Percentages are never inferred here."""
+    """Create a data-first XLSX report; source links are kept in the final sheet."""
     wb = Workbook()
-    summary = wb.active
-    summary.title = "Overview"
+    dashboard = wb.active
+    dashboard.title = "Research dashboard"
 
     query = _text(report.get("query"))
     meta = report.get("metadata") or {}
     counts = report.get("counts") or report.get("report_counts") or {}
     review = report.get("source_opinion_review") or {}
     source_items = list(report.get("sources") or [])
-    source_detail_limit = 500
+    survey_items = list(report.get("survey_results") or [])
+    discussion_items = list(report.get("discussion_results") or [])
+    opinions_items = list(report.get("opinions") or [])
+    distributions = report.get("discussion_distribution")
+    if distributions is None:
+        distributions = (report.get("discussion_analysis") or {}).get("stance_distribution", [])
+    distributions = distributions or []
 
-    summary.append(["OPAL research report", ""])
-    summary.append(["Research question", query])
-    summary.append(["Generated at", _text(meta.get("generated_at"))])
-    summary.append(["Search mode", _text(meta.get("search_mode"))])
-    summary.append(["Coverage note", _text(meta.get("coverage_note"))])
-    summary.append(["", ""])
-    summary.append(["Research coverage", "Count"])
-    count_rows = [
-        ("Sources discovered", "sources_discovered"),
-        ("Sources metadata-screened", "sources_reviewed"),
-        ("Topic-relevant sources", "topic_relevant_sources"),
-        ("Sources with usable opinion evidence", "sources_with_opinions"),
-        ("Opinion statements extracted", "opinion_statements"),
-        ("Distinct people/respondents established", "distinct_people_known"),
-        ("Abstracts reviewed by AI", None),
-        ("Abstract review failures", None),
-        ("Source records in detailed URL list", None),
-        ("Distinct source domains", None),
+    dashboard.append(["OPAL | Research data report", ""])
+    dashboard.append(["Research question", query])
+    dashboard.append(["Generated at", _text(meta.get("generated_at"))])
+    dashboard.append(["Search mode", _text(meta.get("search_mode"))])
+    dashboard.append(["Coverage", _text(meta.get("coverage_note"))])
+    dashboard.append(["", ""])
+    dashboard.append(["Key research metrics", "Value"])
+    metric_rows = [
+        ("Sources discovered", counts.get("sources_discovered")),
+        ("Sources screened", counts.get("sources_reviewed", counts.get("candidate_records_screened"))),
+        ("Topic-relevant sources", counts.get("topic_relevant_sources")),
+        ("Sources with opinion evidence", counts.get("sources_with_opinions", review.get("opinion_sources_found"))),
+        ("Opinion statements extracted", counts.get("opinion_statements", review.get("opinion_statements_found"))),
+        ("Distinct people/respondents established", counts.get("distinct_people_known")),
+        ("Abstracts reviewed by AI", review.get("abstracts_reviewed")),
+        ("Abstract review failures", review.get("abstracts_failed")),
+        ("Survey result records", len(survey_items)),
+        ("Public discussion posts retrieved", len(discussion_items)),
+        ("Opinion evidence records", len(opinions_items)),
+        ("Source links", len(source_items)),
     ]
-    for label, key in count_rows:
-        if key == "sources_reviewed":
-            value = counts.get(key, counts.get("candidate_records_screened"))
-        elif key == "Abstracts reviewed by AI":
-            value = review.get("abstracts_reviewed")
-        elif key == "Abstract review failures":
-            value = review.get("abstracts_failed")
-        elif key == "Source records in detailed URL list":
-            value = min(len(source_items), source_detail_limit)
-        elif key == "Distinct source domains":
-            value = len({_domain(_text(item.get("url"))) for item in source_items if _domain(_text(item.get("url")))})
-        else:
-            value = counts.get(key) if key else None
-        summary.append([label, value])
-    summary.append(["", ""])
-    summary.append(["Source URL detail", f"Up to {source_detail_limit} source records are listed individually. The Source domains sheet summarizes all source records."])
-    summary.append(["Interpretation rules", ""])
-    summary.append(["Source reviewed", "A source whose metadata was screened; this does not mean its full text was read."])
-    summary.append(["Opinion evidence", "A statement classified as an actual opinion about the requested topic and tied to source text."])
-    summary.append(["Distinct people", "Only populated when source evidence supports deduplication of people."])
-    summary.append(["Percentages", "Only shown when a valid denominator and eligible dataset are supplied."])
+    for label, value in metric_rows:
+        dashboard.append([label, value])
 
-    domains: dict[str, list[dict]] = defaultdict(list)
-    for item in source_items:
-        url = _text(item.get("url"))
-        domain = _text(item.get("domain")) or _domain(url) or "unknown"
-        domains[domain].append(item)
+    dashboard.append(["", ""])
+    dashboard.append(["How to read these results", ""])
+    dashboard.append(["Sources screened", "Metadata screening does not mean the full source text was read."])
+    dashboard.append(["Opinion evidence", "An extracted statement classified as an opinion and tied to retrieved source text."])
+    dashboard.append(["Distinct people", "Only counted when the available evidence supports identifying distinct respondents or people."])
+    dashboard.append(["Discussion percentages", "Describe only the retrieved and classifiable public-post sample; they are not population estimates."])
+    dashboard.append(["Survey percentages", "Reported and calculated values remain separate and retain their original denominator."])
+    dashboard.append(["Missing values", "Blank values mean the source did not provide enough information; OPAL does not fill them with estimates."])
 
-    domain_sheet = _sheet(wb, "Source domains", [
-        "Domain", "Source records", "Sources with opinion evidence", "Representative source title", "Representative URL",
+    surveys = _sheet(wb, "Survey results", [
+        "Study", "Question wording", "Population", "Geography", "Field dates",
+        "Sample size (n)", "Answer option", "Stance", "Response count",
+        "Reported percentage", "Calculated percentage", "Denominator (base n)",
+        "Source URL", "Method notes",
     ])
-    for domain, records in sorted(domains.items(), key=lambda pair: (-len(pair[1]), pair[0])):
-        representative = records[0]
-        domain_sheet.append([
-            domain,
-            len(records),
-            sum(1 for item in records if item.get("opinion_status") == "opinion_found"),
-            _text(representative.get("title")),
-            _text(representative.get("url")),
+    for item in survey_items:
+        surveys.append([
+            _text(item.get("study_title")), _text(item.get("question")),
+            _text(item.get("population")), _text(item.get("geography")),
+            _text(item.get("field_dates")), item.get("sample_size"),
+            _text(item.get("answer_option")), _text(item.get("stance")),
+            item.get("response_count"), item.get("reported_percentage"),
+            item.get("calculated_percentage"), item.get("base_n"),
+            _text(item.get("source_url")), _text(item.get("method_notes")),
         ])
 
-    sources = _sheet(wb, "Sources", [
-        "Source ID", "Title", "Domain", "URL", "Source type", "Published",
-        "Review status", "Topic relevance", "Opinion status", "Content status",
-        "Access status", "Licence", "PDF URL", "Abstract", "Raw provider metadata JSON", "Notes",
+    discussion = _sheet(wb, "Discussion sample", [
+        "Stance", "Post count", "Percentage", "Dataset definition",
     ])
-    prioritized_sources = sorted(
-        source_items,
-        key=lambda item: (
-            item.get("opinion_status") != "opinion_found",
-            item.get("topic_relevance") != "relevant",
-            _text(item.get("title")).casefold(),
-        ),
-    )
-    for item in prioritized_sources[:source_detail_limit]:
-        url = _text(item.get("url"))
-        sources.append([
-            _text(item.get("source_id")), _text(item.get("title")),
-            _text(item.get("domain") or _domain(url)), url,
-            _text(item.get("source_type")), _text(item.get("published_at")),
-            _text(item.get("review_status")), _text(item.get("topic_relevance")),
-            _text(item.get("opinion_status")), _text(item.get("content_status")),
-            _text(item.get("access_status")), _text(item.get("license")),
-            _text(item.get("pdf_url")), _text(item.get("abstract")),
-            json.dumps(item.get("raw_metadata") or {}, ensure_ascii=False, sort_keys=True),
-            _text(item.get("notes")),
+    for item in distributions:
+        discussion.append([
+            _text(item.get("stance")), item.get("count"), item.get("percentage"),
+            _text(item.get("dataset_note")),
         ])
 
     opinions = _sheet(wb, "Opinion evidence", [
@@ -158,7 +126,7 @@ def build_report_workbook(report: dict[str, Any]) -> bytes:
         "English translation", "Stance", "Opinion target", "Confidence", "Evidence unit",
         "Person count status", "Context / explanation",
     ])
-    for item in report.get("opinions", []):
+    for item in opinions_items:
         opinions.append([
             _text(item.get("evidence_id")), _text(item.get("source_id")),
             _text(item.get("source_title")), _text(item.get("source_url")),
@@ -172,7 +140,7 @@ def build_report_workbook(report: dict[str, Any]) -> bytes:
         "Post ID", "Platform", "Published", "Text", "URL", "Relevant",
         "Stance", "Classification confidence", "Analysis summary",
     ])
-    for item in report.get("discussion_results", []):
+    for item in discussion_items:
         discussion_posts.append([
             _text(item.get("id")), _text(item.get("platform")),
             _text(item.get("published_at")), _text(item.get("text")),
@@ -181,38 +149,7 @@ def build_report_workbook(report: dict[str, Any]) -> bytes:
             _text(item.get("analysis_summary")),
         ])
 
-    surveys = _sheet(wb, "Survey results", [
-        "Study", "Question wording", "Population", "Geography", "Field dates",
-        "Sample size (n)", "Answer option", "Stance", "Response count",
-        "Reported percentage", "Calculated percentage", "Denominator (base n)",
-        "Source URL", "Method notes",
-    ])
-    survey_items = list(report.get("survey_results") or [])
-    for item in survey_items:
-        surveys.append([
-            _text(item.get("study_title")), _text(item.get("question")),
-            _text(item.get("population")), _text(item.get("geography")),
-            _text(item.get("field_dates")), item.get("sample_size"),
-            _text(item.get("answer_option")), _text(item.get("stance")),
-            item.get("response_count"), item.get("reported_percentage"),
-            item.get("calculated_percentage"), item.get("base_n"),
-            _text(item.get("source_url")), _text(item.get("method_notes")),
-        ])
-
-    distributions = report.get("discussion_distribution")
-    if distributions is None:
-        distributions = (report.get("discussion_analysis") or {}).get("stance_distribution", [])
-    distributions = distributions or []
-    discussion = _sheet(wb, "Discussion sample", [
-        "Stance", "Post count", "Percentage", "Dataset definition",
-    ])
-    for item in distributions:
-        discussion.append([
-            _text(item.get("stance")), item.get("count"), item.get("percentage"),
-            _text(item.get("dataset_note")),
-        ])
-
-    # Charts are descriptive and remain separate from survey measurements.
+    # The dashboard charts are built only from supplied, traceable counts.
     if distributions:
         chart = BarChart()
         chart.type = "bar"
@@ -224,9 +161,8 @@ def build_report_workbook(report: dict[str, Any]) -> bytes:
         chart.set_categories(Reference(discussion, min_col=1, min_row=2, max_row=len(distributions) + 1))
         chart.height = 7
         chart.width = 13
-        summary.add_chart(chart, "D2")
+        dashboard.add_chart(chart, "D2")
 
-    # Only chart survey options together when they belong to one question/wave.
     survey_groups = {
         (
             item.get("study_title"), item.get("question"), item.get("geography"),
@@ -241,14 +177,61 @@ def build_report_workbook(report: dict[str, Any]) -> bytes:
         chart = BarChart()
         chart.type = "bar"
         chart.style = 11
-        chart.title = "Survey response distribution (single question)"
+        chart.title = "Survey response distribution (one question)"
         chart.y_axis.title = "Answer option"
         chart.x_axis.title = "Percentage"
         chart.add_data(Reference(surveys, min_col=10, max_col=11, min_row=1, max_row=len(survey_items) + 1), titles_from_data=True)
         chart.set_categories(Reference(surveys, min_col=7, min_row=2, max_row=len(survey_items) + 1))
         chart.height = 7
         chart.width = 13
-        summary.add_chart(chart, "D18")
+        dashboard.add_chart(chart, "D17")
+
+    opinion_statuses = Counter(
+        _text(item.get("opinion_status"))
+        for item in source_items
+        if item.get("opinion_status")
+    )
+    if opinion_statuses:
+        status_sheet = _sheet(wb, "Source review counts", ["Opinion review status", "Source count"])
+        for status, count in sorted(opinion_statuses.items()):
+            status_sheet.append([status, count])
+        chart = BarChart()
+        chart.type = "bar"
+        chart.style = 12
+        chart.title = "Source opinion-review outcomes"
+        chart.y_axis.title = "Review outcome"
+        chart.x_axis.title = "Sources"
+        chart.add_data(Reference(status_sheet, min_col=2, min_row=1, max_row=status_sheet.max_row), titles_from_data=True)
+        chart.set_categories(Reference(status_sheet, min_col=1, min_row=2, max_row=status_sheet.max_row))
+        chart.height = 7
+        chart.width = 13
+        dashboard.add_chart(chart, "D32")
+
+    # Sources are deliberately last and contain links only, with duplicates removed.
+    links: list[str] = []
+    seen: set[str] = set()
+
+    def add_link(value: Any) -> None:
+        url = _text(value).strip()
+        if url and url not in seen:
+            seen.add(url)
+            links.append(url)
+
+    for item in source_items:
+        add_link(item.get("url"))
+        add_link(item.get("pdf_url"))
+    for item in survey_items:
+        add_link(item.get("source_url"))
+    for item in discussion_items:
+        add_link(item.get("source_url"))
+    for item in opinions_items:
+        add_link(item.get("source_url"))
+
+    sources = _sheet(wb, "Sources", ["Source link"])
+    for url in links:
+        cell = sources.cell(row=sources.max_row + 1, column=1, value=url)
+        cell.hyperlink = url
+        cell.style = "Hyperlink"
 
     for ws in wb.worksheets:
         _finish_sheet(ws)
