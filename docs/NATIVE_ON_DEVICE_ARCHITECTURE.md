@@ -119,16 +119,18 @@ The current branch now contains:
 - an Application Support model store that verifies SHA-256 before activation and checks available storage before downloading (3 GB reserve for the Mac profile, 2 GB for the iOS profile);
 - a loopback-only Swift HTTP bridge on macOS, with a Python provider adapter so the existing Python research pipeline can call native local inference;
 - an independent first-stage iOS research engine that searches Crossref and OpenAlex, deduplicates scholarly records, reviews abstracts with the on-device model, and returns a data-first research payload;
+- GDELT DOC 2.0 news discovery on iOS, retaining headlines and links as unreviewed metadata rather than treating headlines as opinion evidence;
+- a visible percentage/progress indicator for managed model downloads, shared across the app UI;
 - native iOS JSON report export while native Excel generation is still pending;
 - a Python test that rejects non-loopback AI endpoints;
 - Xcode target membership for the model store, llama.cpp runtime, and providers on both app targets.
 
-The Mac path is wired end-to-end in code, but it has not yet been validated by a successful Xcode build and a real research run. The iOS engine is now independent of a hosted OPAL research service for its initial scholarly workflow, but it does not yet have source parity with the Mac engine.
+The Mac app and iOS device target both passed a complete Xcode build on checkpoint `98f33071`. The latest changes adding GDELT discovery and model-download progress are being validated in CI. Neither platform has yet passed a real physical-device inference and end-to-end research run. The iOS engine is independent of a hosted OPAL research service for its initial scholarly and news-discovery workflow, but it does not yet have source parity with the Mac engine.
 
 Still incomplete:
-- iOS support for GDELT news, public discussions, survey registries, full-text retrieval, and the complete Mac evidence pipeline;
+- iOS support for public discussions, survey registries, full-text retrieval, and the complete Mac evidence pipeline (GDELT headline/link discovery is implemented, but article bodies are not fetched or analyzed);
 - native iOS Excel export;
-- model download progress UI, cancellation, and robust background/resume behavior;
+- model download cancellation and robust background/resume behavior (percentage progress is now surfaced in the app UI);
 - on-device memory/performance benchmarks and English/Romanian extraction quality tests;
 - full end-to-end verification of local inference and research on both physical devices.
 
