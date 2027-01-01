@@ -112,7 +112,7 @@ actor OPALLlamaRuntime {
 
         let vocabulary = llama_model_get_vocab(model)
         let utf8Length = Int32(prompt.utf8.count)
-        var tokens = [llama_token](repeating: 0, count: max(utf8Length + 2, 8))
+        var tokens = [llama_token](repeating: 0, count: max(Int(utf8Length) + 2, 8))
         var tokenCount: Int32 = 0
 
         for _ in 0..<3 {
