@@ -3,6 +3,34 @@ import Foundation
 import NaturalLanguage
 import PDFKit
 
+private final class OPALBoundedPDFDownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    private let maximumBytes: Int64
+
+    init(maximumBytes: Int64) {
+        self.maximumBytes = maximumBytes
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        downloadTask: URLSessionDownloadTask,
+        didWriteData bytesWritten: Int64,
+        totalBytesWritten: Int64,
+        totalBytesExpectedToWrite: Int64
+    ) {
+        if totalBytesWritten > maximumBytes {
+            downloadTask.cancel()
+        }
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        downloadTask: URLSessionDownloadTask,
+        didFinishDownloadingTo location: URL
+    ) {
+        // The async URLSession API returns and owns the temporary file URL.
+    }
+}
+
 enum OPALNativeResearchError: LocalizedError {
     case emptyQuestion
     case noSources
@@ -679,7 +707,12 @@ final class OPALNativeIOSResearchEngine {
         request.setValue("OPALResearch/1.0 (open-access full-text retrieval)", forHTTPHeaderField: "User-Agent")
 
         do {
-            let (temporaryURL, response) = try await URLSession.shared.download(for: request)
+            let maximumPDFBytes: Int64 = 25_000_000
+            let delegate = OPALBoundedPDFDownloadDelegate(maximumBytes: maximumPDFBytes)
+            let (temporaryURL, response) = try await URLSession.shared.download(
+                from: url,
+                delegate: delegate
+            )
             guard let http = response as? HTTPURLResponse,
                   (200..<300).contains(http.statusCode) else {
                 return nil
@@ -687,7 +720,7 @@ final class OPALNativeIOSResearchEngine {
             let attributes = try FileManager.default.attributesOfItem(atPath: temporaryURL.path)
             let byteCount = (attributes[.size] as? NSNumber)?.int64Value ?? 0
             // Avoid feeding unexpectedly large downloads into the PDF parser.
-            guard byteCount > 0, byteCount <= 25_000_000,
+            guard byteCount > 0, byteCount <= maximumPDFBytes,
                   let document = PDFDocument(url: temporaryURL),
                   document.pageCount > 0 else {
                 return nil
