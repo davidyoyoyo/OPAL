@@ -148,6 +148,8 @@ private struct ResearchPayload {
                 relevance: value(item, "topic_relevance"),
                 opinionStatus: value(item, "opinion_status"),
                 abstract: value(item, "abstract"),
+                reviewedTextExcerpt: value(item, "reviewed_text_excerpt"),
+                reviewedTextType: value(item, "reviewed_text_type"),
                 contentStatus: value(item, "content_status"),
                 accessStatus: value(item, "access_status"),
                 license: value(item, "license"),
@@ -269,6 +271,8 @@ private struct SourceRow: Identifiable {
     let relevance: String
     let opinionStatus: String
     let abstract: String
+    let reviewedTextExcerpt: String
+    let reviewedTextType: String
     let contentStatus: String
     let accessStatus: String
     let license: String
@@ -830,7 +834,17 @@ struct ContentView: View {
                             Link("Open available PDF", destination: pdf)
                                 .font(.system(size: 10, weight: .medium))
                         }
-                        if !source.abstract.isEmpty {
+                        if !source.reviewedTextExcerpt.isEmpty {
+                            Text(source.reviewedTextType == "open_access_pdf_text"
+                                 ? "Reviewed full-text excerpt"
+                                 : "Reviewed abstract excerpt")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(muted)
+                            Text(source.reviewedTextExcerpt)
+                                .font(.system(size: 11))
+                                .foregroundStyle(muted)
+                                .lineLimit(6)
+                        } else if !source.abstract.isEmpty {
                             Text(source.abstract)
                                 .font(.system(size: 11))
                                 .foregroundStyle(muted)
