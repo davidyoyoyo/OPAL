@@ -34,28 +34,29 @@ final class OPALNativeAIHTTPServer {
             let lock = NSLock()
             var resumed = false
             newListener.stateUpdateHandler = { state in
+                let result: Result<Void, Error>?
+                switch state {
+                case .ready:
+                    result = .success(())
+                case .failed(let error):
+                    result = .failure(error)
+                case .cancelled:
+                    result = .failure(URLError(.cancelled))
+                default:
+                    result = nil
+                }
+
                 lock.lock()
-                let shouldResume = !resumed && (
-                    state == .ready
-                    || {
-                        if case .failed = state { return true }
-                        if case .cancelled = state { return true }
-                        return false
-                    }()
-                )
+                let shouldResume = !resumed && result != nil
                 if shouldResume { resumed = true }
                 lock.unlock()
 
-                guard shouldResume else { return }
-                switch state {
-                case .ready:
+                guard shouldResume, let result else { return }
+                switch result {
+                case .success:
                     continuation.resume()
-                case .failed(let error):
+                case .failure(let error):
                     continuation.resume(throwing: error)
-                case .cancelled:
-                    continuation.resume(throwing: URLError(.cancelled))
-                default:
-                    break
                 }
             }
             newListener.start(queue: queue)
