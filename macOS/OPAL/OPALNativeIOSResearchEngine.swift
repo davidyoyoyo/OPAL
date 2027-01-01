@@ -304,7 +304,7 @@ final class OPALNativeIOSResearchEngine {
                             || (verifiedReview?.evidenceType == "qualitative_opinion"
                                 && !["no_opinion", "not_applicable", "unclear"].contains(verifiedReview?.stance ?? "unclear")))
                             ? "opinion_or_survey_evidence"
-                            : "no_opinion_found_in_abstract")),
+                            : "no_opinion_found_in_reviewed_text")),
                 "abstract": study.abstract ?? "",
                 "content_status": study.fullText != nil ? "full_text_pdf" : (study.abstract == nil ? "metadata_only" : "abstract"),
                 "access_status": study.isOpenAccess == true ? "open_access" : "unknown_or_closed",
@@ -359,7 +359,7 @@ final class OPALNativeIOSResearchEngine {
                 "stance": review.stance ?? "unclear",
                 "target": review.topic ?? cleanedQuestion,
                 "confidence": review.confidence ?? 0,
-                "evidence_unit": "study abstract",
+                "evidence_unit": "study source passage",
                 "person_count_status": "not_established",
                 "context": review.exactEvidenceQuote ?? ""
             ]
@@ -380,7 +380,7 @@ final class OPALNativeIOSResearchEngine {
                 "calculated_percentage": NSNull(),
                 "base_n": NSNull(),
                 "source_url": study?.url ?? "",
-                "method_notes": "Extracted from an abstract; verify the original study before interpreting as a population estimate."
+                "method_notes": "Extracted from source text; verify the original study methods and denominator before interpreting as a population estimate."
             ]
         }
 
