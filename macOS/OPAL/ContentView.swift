@@ -363,8 +363,13 @@ struct ContentView: View {
         .fileExporter(
             isPresented: $showingFileExporter,
             document: exportDocument,
+            #if os(macOS)
             contentType: UTType(filenameExtension: "xlsx") ?? .data,
             defaultFilename: "opal-research-report"
+            #else
+            contentType: .json,
+            defaultFilename: "opal-research-report"
+            #endif
         ) { result in
             if case .failure(let error) = result {
                 requestError = "Excel export failed: \(error.localizedDescription)"
@@ -660,7 +665,11 @@ struct ContentView: View {
                     HStack(spacing: 7) {
                         if isExporting { ProgressView().controlSize(.small) }
                         else { Image(systemName: "tablecells") }
+                        #if os(macOS)
                         Text("Export Excel")
+                        #else
+                        Text("Export JSON")
+                        #endif
                     }
                     .font(.system(size: 12, weight: .semibold))
                     .padding(.horizontal, 12)
@@ -1031,7 +1040,11 @@ struct ContentView: View {
         isExporting = true
         requestError = nil
         do {
+            #if os(macOS)
             let data = try await EngineAPI.exportReport(rawResearchData: result.rawData)
+            #else
+            let data = result.rawData
+            #endif
             exportDocument = ExcelReportDocument(data: data)
             showingFileExporter = true
         } catch {
@@ -1094,7 +1107,7 @@ struct ContentView: View {
 
 
 private struct ExcelReportDocument: FileDocument {
-    static var readableContentTypes: [UTType] { [UTType(filenameExtension: "xlsx") ?? .data] }
+    static var readableContentTypes: [UTType] { [UTType(filenameExtension: "xlsx") ?? .data, .json] }
     let data: Data
 
     init(data: Data) {
