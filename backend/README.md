@@ -129,3 +129,8 @@ Set `OPAL_AI_PROVIDER=cloudflare_workers_ai`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLA
 - **Eurobarometer via GESIS:** microdata downloads are free after registration, but the available documentation does not by itself clearly grant OPAL the right to republish or commercially use the microdata. Keep it out of automated ingestion until GESIS confirms those rights in writing.
 
 Do not treat an API being free to access as permission to republish its underlying survey data. For every survey provider, OPAL must record the exact dataset licence and distinguish permission to publish derived aggregate statistics from permission to redistribute raw microdata.
+
+
+## Research engine overhaul
+
+See [`docs/research-engine-overhaul.md`](../docs/research-engine-overhaul.md) for the target architecture, evidence rules, statistical safeguards, provider eligibility/terms checks, delivery sequence, and the pizza-popularity acceptance test. This is the development plan for the separate `feature/research-engine-overhaul` branch; it does not mean all planned capabilities are implemented yet.
