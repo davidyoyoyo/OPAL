@@ -143,10 +143,12 @@ actor OPALModelStore {
             try? fileManager.removeItem(at: staging)
         }
 
-        let progressDelegate = OPALModelDownloadProgressDelegate(onProgress: onProgress)
-        let (temporaryURL, response) = try await URLSession.shared.download(
+        // Retry transient network failures automatically. Each attempt uses a
+        // fresh temporary download; an interrupted partial file is never treated
+        // as a model and the user can safely retry by running research again.
+        let (temporaryURL, response) = try await downloadWithRetry(
             from: artifact.downloadURL,
-            delegate: progressDelegate
+            onProgress: onProgress
         )
         guard let http = response as? HTTPURLResponse,
               (200..<300).contains(http.statusCode) else {
@@ -176,6 +178,72 @@ actor OPALModelStore {
         }
         try fileManager.moveItem(at: staging, to: destination)
         return destination
+    }
+
+    private func downloadWithRetry(
+        from url: URL,
+        onProgress: @escaping @Sendable (Double) -> Void
+    ) async throws -> (URL, URLResponse) {
+        let maximumAttempts = 3
+
+        for attempt in 1...maximumAttempts {
+            try Task.checkCancellation()
+            let delegate = OPALModelDownloadProgressDelegate { fraction in
+                onProgress(fraction)
+            }
+
+            do {
+                let (temporaryURL, response) = try await URLSession.shared.download(
+                    from: url,
+                    delegate: delegate
+                )
+
+                guard let http = response as? HTTPURLResponse else {
+                    throw URLError(.badServerResponse)
+                }
+
+                if (200..<300).contains(http.statusCode) {
+                    return (temporaryURL, response)
+                }
+
+                // Retry only responses that commonly indicate a temporary
+                // service or rate-limit problem. Other HTTP errors are final.
+                guard http.statusCode == 408
+                    || http.statusCode == 429
+                    || (500..<600).contains(http.statusCode) else {
+                    throw URLError(.badServerResponse)
+                }
+
+                guard attempt < maximumAttempts else {
+                    throw URLError(.badServerResponse)
+                }
+            } catch {
+                if Task.isCancelled || (error as? URLError)?.code == .cancelled {
+                    throw CancellationError()
+                }
+
+                let retryableCodes: Set<URLError.Code> = [
+                    .timedOut,
+                    .networkConnectionLost,
+                    .notConnectedToInternet,
+                    .cannotConnectToHost,
+                    .dnsLookupFailed,
+                    .resourceUnavailable
+                ]
+                let isRetryable = (error as? URLError).map {
+                    retryableCodes.contains($0.code)
+                } ?? false
+
+                guard isRetryable, attempt < maximumAttempts else {
+                    throw error
+                }
+            }
+
+            onProgress(0)
+            try await Task.sleep(for: .seconds(pow(2.0, Double(attempt))))
+        }
+
+        throw URLError(.networkConnectionLost)
     }
 
     func removeInstalledModel(identifier: String) throws {
