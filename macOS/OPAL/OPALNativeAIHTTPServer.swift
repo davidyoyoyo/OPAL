@@ -1,0 +1,194 @@
+#if os(macOS)
+import Foundation
+import Network
+
+@MainActor
+final class OPALNativeAIHTTPServer {
+    static let shared = OPALNativeAIHTTPServer()
+
+    private let port = NWEndpoint.Port(rawValue: 8765)!
+    private let queue = DispatchQueue(label: "com.davidyoyoyo.opal.native-ai-http")
+    private var listener: NWListener?
+    private var provider: (any OPALAIProvider)?
+
+    private init() {}
+
+    func start() async throws {
+        if listener != nil { return }
+
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(
+            host: .ipv4(.loopback),
+            port: port
+        )
+
+        let newListener = try NWListener(using: parameters, on: port)
+        newListener.newConnectionHandler = { [weak self] connection in
+            Task { @MainActor in
+                self?.accept(connection)
+            }
+        }
+
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            var resumed = false
+            newListener.stateUpdateHandler = { state in
+                switch state {
+                case .ready where !resumed:
+                    resumed = true
+                    continuation.resume()
+                case .failed(let error) where !resumed:
+                    resumed = true
+                    continuation.resume(throwing: error)
+                case .cancelled where !resumed:
+                    resumed = true
+                    continuation.resume(throwing: URLError(.cancelled))
+                default:
+                    break
+                }
+            }
+            newListener.start(queue: queue)
+        }
+
+        listener = newListener
+    }
+
+    func stop() {
+        listener?.cancel()
+        listener = nil
+        provider = nil
+    }
+
+    private func accept(_ connection: NWConnection) {
+        connection.start(queue: queue)
+        receiveRequest(connection, accumulated: Data())
+    }
+
+    private func receiveRequest(_ connection: NWConnection, accumulated: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) {
+            [weak self] data, _, isComplete, error in
+            var combined = accumulated
+            if let data { combined.append(data) }
+
+            if let error {
+                self?.sendError(connection, status: 400, message: error.localizedDescription)
+                return
+            }
+
+            do {
+                if let request = try Self.parseRequest(combined) {
+                    Task { @MainActor in
+                        await self?.process(request, on: connection)
+                    }
+                    return
+                }
+                if isComplete {
+                    self?.sendError(connection, status: 400, message: "Incomplete HTTP request.")
+                    return
+                }
+                if combined.count > 1_100_000 {
+                    self?.sendError(connection, status: 413, message: "Request body is too large.")
+                    return
+                }
+                self?.receiveRequest(connection, accumulated: combined)
+            } catch {
+                self?.sendError(connection, status: 400, message: error.localizedDescription)
+            }
+        }
+    }
+
+    private static func parseRequest(_ data: Data) throws -> (path: String, body: Data)? {
+        let separator = Data([13, 10, 13, 10])
+        guard let range = data.range(of: separator) else { return nil }
+
+        let headerData = data[..<range.lowerBound]
+        guard let header = String(data: headerData, encoding: .utf8) else {
+            throw URLError(.cannotDecodeContentData)
+        }
+        let lines = header.components(separatedBy: "\r\n")
+        guard let requestLine = lines.first else { throw URLError(.badServerResponse) }
+        let parts = requestLine.split(separator: " ")
+        guard parts.count == 3, parts[0] == "POST" else {
+            throw URLError(.unsupportedURL)
+        }
+
+        var contentLength = 0
+        for line in lines.dropFirst() {
+            let pair = line.split(separator: ":", maxSplits: 1)
+            if pair.count == 2, pair[0].trimmingCharacters(in: .whitespaces).lowercased() == "content-length" {
+                contentLength = Int(pair[1].trimmingCharacters(in: .whitespaces)) ?? 0
+                break
+            }
+        }
+        guard contentLength > 0, contentLength <= 1_000_000 else {
+            throw URLError(.dataLengthExceedsMaximum)
+        }
+
+        let bodyStart = range.upperBound
+        guard data.count >= bodyStart + contentLength else { return nil }
+        return (String(parts[1]), data.subdata(in: bodyStart..<(bodyStart + contentLength)))
+    }
+
+    private func process(_ request: (path: String, body: Data), on connection: NWConnection) async {
+        guard request.path == "/v1/chat/completions" else {
+            sendError(connection, status: 404, message: "Unknown endpoint.")
+            return
+        }
+
+        do {
+            guard
+                let object = try JSONSerialization.jsonObject(with: request.body) as? [String: Any],
+                let messages = object["messages"] as? [[String: Any]],
+                messages.count >= 2,
+                let systemPrompt = messages.first(where: { ($0["role"] as? String) == "system" })?["content"] as? String,
+                let userPrompt = messages.first(where: { ($0["role"] as? String) == "user" })?["content"] as? String
+            else {
+                sendError(connection, status: 422, message: "Expected system and user messages.")
+                return
+            }
+
+            if provider == nil {
+                provider = OPALAIProviderFactory.makePreferredProvider(for: Locale.current)
+            }
+            guard let provider else {
+                sendError(connection, status: 503, message: "No local AI provider is available.")
+                return
+            }
+
+            let content = try await provider.generate(
+                systemPrompt: systemPrompt,
+                userPrompt: userPrompt
+            )
+            let response: [String: Any] = [
+                "id": "opal-local-completion",
+                "object": "chat.completion",
+                "choices": [[
+                    "index": 0,
+                    "message": ["role": "assistant", "content": content],
+                    "finish_reason": "stop"
+                ]]
+            ]
+            let responseData = try JSONSerialization.data(withJSONObject: response)
+            send(connection, status: 200, body: responseData)
+        } catch {
+            sendError(connection, status: 500, message: error.localizedDescription)
+        }
+    }
+
+    private func sendError(_ connection: NWConnection, status: Int, message: String) {
+        let body = (try? JSONSerialization.data(withJSONObject: ["error": ["message": message]])) ?? Data()
+        send(connection, status: status, body: body)
+    }
+
+    private func send(_ connection: NWConnection, status: Int, body: Data) {
+        let reason = status == 200 ? "OK" : (status == 404 ? "Not Found" : (status == 413 ? "Payload Too Large" : "Error"))
+        var response = Data("HTTP/1.1 \(status) \(reason)\r\n".utf8)
+        response.append(Data("Content-Type: application/json\r\n".utf8))
+        response.append(Data("Content-Length: \(body.count)\r\n".utf8))
+        response.append(Data("Connection: close\r\n\r\n".utf8))
+        response.append(body)
+        connection.send(content: response, completion: .contentProcessed { _ in
+            connection.cancel()
+        })
+    }
+}
+#endif
