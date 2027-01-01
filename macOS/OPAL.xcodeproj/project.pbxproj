@@ -89,7 +89,7 @@
       outputPaths = ("$(SRCROOT)/OPAL/Assets.xcassets/AppIcon.appiconset/OPAL.png",);
       runOnlyForDeploymentPostprocessing = 0;
       shellPath = /bin/bash;
-      shellScript = "set -euo pipefail\\nICON_DIR=\\"$(SRCROOT)/OPAL/Assets.xcassets/AppIcon.appiconset\\"\\n/usr/bin/swift \\"$(SRCROOT)/OPAL/GenerateAppIcon.swift\\" \\"$ICON_DIR/OPAL.png\\"\\n";
+      shellScript = "set -euo pipefail\n/usr/bin/swift \"$SRCROOT/OPAL/GenerateAppIcon.swift\" \"$SRCROOT/OPAL/Assets.xcassets/AppIcon.appiconset/OPAL.png\"\n";
     };
     A10000000000000000000059 /* Generate OPAL app icon for iOS */ = {
       isa = PBXShellScriptBuildPhase;
@@ -100,7 +100,7 @@
       outputPaths = ("$(SRCROOT)/OPAL/Assets.xcassets/AppIcon.appiconset/OPAL.png",);
       runOnlyForDeploymentPostprocessing = 0;
       shellPath = /bin/bash;
-      shellScript = "set -euo pipefail\\nICON_DIR=\\"$(SRCROOT)/OPAL/Assets.xcassets/AppIcon.appiconset\\"\\n/usr/bin/swift \\"$(SRCROOT)/OPAL/GenerateAppIcon.swift\\" \\"$ICON_DIR/OPAL.png\\"\\n";
+      shellScript = "set -euo pipefail\n/usr/bin/swift \"$SRCROOT/OPAL/GenerateAppIcon.swift\" \"$SRCROOT/OPAL/Assets.xcassets/AppIcon.appiconset/OPAL.png\"\n";
     };
     A10000000000000000000015 /* Bundle OPAL Python engine */ = {
       isa = PBXShellScriptBuildPhase;
