@@ -1,4 +1,5 @@
 import SwiftUI
+import Charts
 import UniformTypeIdentifiers
 
 private enum ResearchMode: String, CaseIterable, Identifiable {
@@ -113,6 +114,8 @@ private struct ResearchPayload {
     let surveys: [SurveyRow]
     let sourceFailures: [String]
     let counts: [String: Int]
+    let publicationYearCounts: [ReportCountRow]
+    let evidenceTypeCounts: [ReportCountRow]
     let surveyMessage: String
     let discussionNote: String
     let discussionDistribution: [StanceRow]
@@ -232,6 +235,20 @@ private struct ResearchPayload {
             }
         }
         self.counts = parsedCounts
+        self.publicationYearCounts = rows("publication_year_distribution").compactMap { item in
+            guard let year = item["year"] as? NSNumber,
+                  let count = item["count"] as? NSNumber else { return nil }
+            return ReportCountRow(label: year.stringValue, count: count.intValue)
+        }.sorted { (Int($0.label) ?? 0) < (Int($1.label) ?? 0) }
+        self.evidenceTypeCounts = rows("evidence_type_distribution").compactMap { item in
+            let label = value(item, "evidence_type")
+            guard !label.isEmpty,
+                  let count = item["count"] as? NSNumber else { return nil }
+            return ReportCountRow(
+                label: label.replacingOccurrences(of: "_", with: " ").capitalized,
+                count: count.intValue
+            )
+        }.sorted { $0.label < $1.label }
 
         let metadata = root["metadata"] as? [String: Any] ?? [:]
         self.coverageNote = metadata["coverage_note"] as? String ?? ""
@@ -266,6 +283,12 @@ private struct ResearchPayload {
         let review = root["source_opinion_review"] as? [String: Any] ?? [:]
         self.opinionReviewNote = review["note"] as? String ?? "No opinion review details were returned."
     }
+}
+
+private struct ReportCountRow: Identifiable {
+    let label: String
+    let count: Int
+    var id: String { label }
 }
 
 private struct SourceRow: Identifiable {
@@ -724,6 +747,35 @@ struct ContentView: View {
                 metricCard("Opinion sources", value: result.counts["sources_with_opinions"])
                 metricCard("Opinion statements", value: result.counts["opinion_statements"])
             }
+
+            if !result.publicationYearCounts.isEmpty {
+                resultSection("Studies by publication year", count: result.publicationYearCounts.reduce(0) { $0 + $1.count }) {
+                    Chart(result.publicationYearCounts) { item in
+                        BarMark(
+                            x: .value("Year", item.label),
+                            y: .value("Studies", item.count)
+                        )
+                    }
+                    .frame(height: 170)
+                    .chartYAxisLabel("Studies")
+                    .accessibilityLabel("Number of retrieved studies by publication year")
+                }
+            }
+
+            if !result.evidenceTypeCounts.isEmpty {
+                resultSection("Verified evidence by type", count: result.evidenceTypeCounts.reduce(0) { $0 + $1.count }) {
+                    Chart(result.evidenceTypeCounts) { item in
+                        BarMark(
+                            x: .value("Verified sources", item.count),
+                            y: .value("Evidence type", item.label)
+                        )
+                    }
+                    .frame(height: max(130, CGFloat(result.evidenceTypeCounts.count) * 34))
+                    .chartXAxisLabel("Verified source passages")
+                    .accessibilityLabel("Verified evidence passages by evidence type")
+                }
+            }
+
             if !result.coverageNote.isEmpty {
                 Text(result.coverageNote)
                     .font(.system(size: 10))
