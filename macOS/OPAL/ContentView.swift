@@ -221,7 +221,12 @@ private struct ResearchPayload {
 
         let rawCounts = root["report_counts"] as? [String: Any] ?? [:]
         var parsedCounts: [String: Int] = [:]
-        for key in ["sources_discovered", "sources_reviewed", "topic_relevant_sources", "sources_with_opinions", "opinion_statements"] {
+        for key in [
+            "sources_discovered", "sources_reviewed", "full_text_sources",
+            "abstract_only_sources", "topic_relevant_sources",
+            "uncertain_relevance_sources", "sources_with_opinions",
+            "opinion_statements"
+        ] {
             if let number = rawCounts[key] as? NSNumber {
                 parsedCounts[key] = number.intValue
             }
@@ -711,7 +716,11 @@ struct ContentView: View {
 
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 135), spacing: 10)], spacing: 10) {
                 metricCard("Sources discovered", value: result.counts["sources_discovered"])
+                metricCard("Sources reviewed", value: result.counts["sources_reviewed"])
+                metricCard("Full-text sources", value: result.counts["full_text_sources"])
+                metricCard("Abstract-only", value: result.counts["abstract_only_sources"])
                 metricCard("Topic-relevant", value: result.counts["topic_relevant_sources"])
+                metricCard("Uncertain relevance", value: result.counts["uncertain_relevance_sources"])
                 metricCard("Opinion sources", value: result.counts["sources_with_opinions"])
                 metricCard("Opinion statements", value: result.counts["opinion_statements"])
             }
