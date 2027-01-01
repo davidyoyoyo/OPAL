@@ -418,6 +418,20 @@ final class OPALNativeIOSResearchEngine {
             ? "No explicit survey results were identified in the reviewed source passages. This does not mean no surveys exist."
             : "Survey-like results were extracted from reviewed source passages; original methods and denominators still require verification."
 
+        let publicationYearDistribution = Dictionary(
+            grouping: studies.compactMap { $0.year },
+            by: { $0 }
+        ).map { year, records in
+            ["year": year, "count": records.count]
+        }.sorted { $0["year", default: 0] < $1["year", default: 0] }
+
+        let evidenceTypeDistribution = Dictionary(
+            grouping: verifiedReviews.map { $0.evidenceType },
+            by: { $0 }
+        ).map { evidenceType, records in
+            ["evidence_type": evidenceType, "count": records.count]
+        }.sorted { $0["evidence_type", default: ""] < $1["evidence_type", default: ""] }
+
         let result: [String: Any] = [
             "status": "completed",
             "question": cleanedQuestion,
@@ -427,6 +441,8 @@ final class OPALNativeIOSResearchEngine {
             "opinions": opinionRows,
             "survey_results": surveyRows,
             "discussion_results": [],
+            "publication_year_distribution": publicationYearDistribution,
+            "evidence_type_distribution": evidenceTypeDistribution,
             "report_counts": [
                 "sources_discovered": studies.count + validNews.count,
                 "sources_reviewed": reviews.count,
