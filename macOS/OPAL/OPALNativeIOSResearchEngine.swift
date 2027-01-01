@@ -195,7 +195,7 @@ final class OPALNativeIOSResearchEngine {
                 "title": study.title,
                 "url": study.url,
                 "source_type": "scholarly",
-                "topic_relevance": review?.evidenceType == "irrelevant" ? "not_relevant" : "unreviewed_or_relevant",
+                "topic_relevance": review == nil ? "not_reviewed" : (review?.evidenceType == "irrelevant" ? "not_relevant" : "relevant"),
                 "opinion_status": review == nil ? "not_reviewed" : (review?.evidenceType == "qualitative_opinion" || review?.evidenceType == "survey_result" ? "opinion_or_survey_evidence" : "no_opinion_found_in_abstract"),
                 "abstract": study.abstract ?? "",
                 "content_status": study.abstract == nil ? "metadata_only" : "abstract",
