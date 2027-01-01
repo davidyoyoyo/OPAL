@@ -12,7 +12,6 @@ try FileManager.default.createDirectory(
 let canvas = NSSize(width: 1024, height: 1024)
 let image = NSImage(size: canvas)
 image.lockFocus()
-defer { image.unlockFocus() }
 
 NSColor.black.setFill()
 NSBezierPath(rect: NSRect(origin: .zero, size: canvas)).fill()
@@ -45,6 +44,7 @@ facets.line(to: NSPoint(x: 512, y: 790))
 facets.move(to: NSPoint(x: 294, y: 650))
 facets.line(to: NSPoint(x: 730, y: 650))
 facets.stroke()
+image.unlockFocus()
 
 guard
     let tiff = image.tiffRepresentation,
