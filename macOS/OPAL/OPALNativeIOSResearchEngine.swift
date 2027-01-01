@@ -276,6 +276,17 @@ final class OPALNativeIOSResearchEngine {
         }
 
         let synthesis = await makeSynthesis(question: cleanedQuestion, studies: studies, reviews: verifiedReviews, provider: provider)
+        var seenNewsURLs = Set<String>()
+        let validNews = news.filter { article in
+            guard let title = article.title?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !title.isEmpty,
+                  let url = article.url,
+                  URL(string: url)?.scheme?.lowercased() == "https" else {
+                return false
+            }
+            return seenNewsURLs.insert(url).inserted
+        }
+
         var sourceRows: [[String: Any]] = studies.map { study in
             let review = reviewByID[study.id]
             let verifiedReview = verifiedReviewByID[study.id]
@@ -302,11 +313,9 @@ final class OPALNativeIOSResearchEngine {
             ]
         }
 
-        sourceRows.append(contentsOf: news.compactMap { article in
-            guard let title = article.title?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !title.isEmpty,
-                  let url = article.url,
-                  URL(string: url)?.scheme?.lowercased() == "https" else { return nil }
+        sourceRows.append(contentsOf: validNews.map { article in
+            let title = article.title!.trimmingCharacters(in: .whitespacesAndNewlines)
+            let url = article.url!
             return [
                 "source_id": url,
                 "title": title,
@@ -382,7 +391,7 @@ final class OPALNativeIOSResearchEngine {
         if openAlex.isEmpty {
             sourceFailures.append(["source": "OpenAlex", "error": "No records returned or the service was unavailable."])
         }
-        if news.isEmpty {
+        if validNews.isEmpty {
             sourceFailures.append(["source": "GDELT news", "error": "No news articles were returned for this query and time window, or the service was unavailable."])
         }
 
@@ -401,7 +410,7 @@ final class OPALNativeIOSResearchEngine {
             "survey_results": surveyRows,
             "discussion_results": [],
             "report_counts": [
-                "sources_discovered": studies.count + news.count,
+                "sources_discovered": studies.count + validNews.count,
                 "sources_reviewed": reviews.count,
                 "full_text_sources": studies.filter { $0.fullText != nil }.count,
                 "abstract_only_sources": studies.filter { $0.fullText == nil && $0.abstract != nil }.count,
