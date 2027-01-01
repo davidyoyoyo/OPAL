@@ -35,6 +35,7 @@ actor OPALLlamaRuntime {
     private var context: OpaquePointer?
     private var modelURL: URL?
     private var backendInitialized = false
+    private var contextTokenLimit = 4096
 
     private init() {}
 
@@ -70,6 +71,7 @@ actor OPALLlamaRuntime {
 
         model = loadedModel
         context = loadedContext
+        contextTokenLimit = Int(contextTokens)
         modelURL = url
     }
 
@@ -83,6 +85,7 @@ actor OPALLlamaRuntime {
             self.model = nil
         }
         modelURL = nil
+        contextTokenLimit = 4096
     }
 
     func generate(
@@ -136,9 +139,7 @@ actor OPALLlamaRuntime {
         }
 
         let promptTokens = Array(tokens.prefix(Int(tokenCount)))
-        let contextParameters = llama_context_default_params()
-        let contextLimit = Int(contextParameters.n_ctx)
-        guard promptTokens.count < contextLimit else {
+        guard promptTokens.count < contextTokenLimit else {
             throw OPALLlamaRuntimeError.promptTooLong
         }
 
