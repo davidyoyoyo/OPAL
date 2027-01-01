@@ -91,7 +91,7 @@ actor OPALLlamaRuntime {
     func generate(
         systemPrompt: String,
         userPrompt: String,
-        maximumOutputTokens: Int32 = 900
+        maximumOutputTokens: Int32 = 1200
     ) throws -> String {
         guard let model, let context else {
             throw OPALLlamaRuntimeError.modelNotLoaded
@@ -171,8 +171,8 @@ actor OPALLlamaRuntime {
 
         llama_sampler_chain_add(sampler, llama_sampler_init_top_k(20))
         llama_sampler_chain_add(sampler, llama_sampler_init_top_p(0.8, 1))
-        llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.7))
-        llama_sampler_chain_add(sampler, llama_sampler_init_dist(UInt32.random(in: 0...UInt32.max)))
+        llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.1))
+        llama_sampler_chain_add(sampler, llama_sampler_init_dist(42))
 
         var generatedBytes: [UInt8] = []
         var currentPosition = batch.n_tokens
