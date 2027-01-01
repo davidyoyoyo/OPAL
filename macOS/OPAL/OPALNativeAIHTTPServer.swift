@@ -25,7 +25,7 @@ final class OPALNativeAIHTTPServer {
         let parameters = NWParameters.tcp
         parameters.requiredLocalEndpoint = .hostPort(
             host: .ipv4(.loopback),
-            port: port
+            port: .any
         )
 
         let newListener = try NWListener(using: parameters)
