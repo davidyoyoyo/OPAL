@@ -293,7 +293,9 @@ final class OPALNativeIOSResearchEngine {
             return [
                 "id": review.id,
                 "title": review.topic ?? study?.title ?? "Research finding",
-                "summary": review.summary,
+                // The exact matched source quotation is the report evidence.
+                // Keep generated paraphrases out of the evidence field.
+                "summary": review.exactEvidenceQuote ?? "",
                 "source_title": study?.title ?? "",
                 "source_url": study?.url ?? "",
                 "evidence_type": review.evidenceType
@@ -312,7 +314,7 @@ final class OPALNativeIOSResearchEngine {
                 "confidence": review.confidence ?? 0,
                 "evidence_unit": "study abstract",
                 "person_count_status": "not_established",
-                "context": review.summary
+                "context": review.exactEvidenceQuote ?? ""
             ]
         }
 
@@ -408,7 +410,12 @@ final class OPALNativeIOSResearchEngine {
     ) async -> SynthesisResult? {
         guard !reviews.isEmpty else { return nil }
         do {
-            let sourceItems = reviews.prefix(12).compactMap { review -> [String: String]? in
+            let synthesisEligibleTypes: Set<String> = [
+                "survey_result", "qualitative_opinion", "research_finding"
+            ]
+            let sourceItems = reviews.filter {
+                synthesisEligibleTypes.contains($0.evidenceType)
+            }.prefix(12).compactMap { review -> [String: String]? in
                 guard let quote = review.exactEvidenceQuote,
                       !quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                       let study = studies.first(where: { $0.id == review.id }) else {
