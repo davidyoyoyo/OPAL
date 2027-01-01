@@ -10,7 +10,7 @@ struct OPALModelArtifact: Sendable {
     let filename: String
     let downloadURL: URL
     let expectedSHA256: String
-    let expectedByteCount: Int64
+    let expectedByteCount: Int64?
 
     var isValid: Bool {
         !identifier.isEmpty
@@ -20,7 +20,7 @@ struct OPALModelArtifact: Sendable {
             && downloadURL.scheme?.lowercased() == "https"
             && expectedSHA256.count == 64
             && expectedSHA256.allSatisfy(\.isHexDigit)
-            && expectedByteCount > 0
+            && (expectedByteCount == nil || expectedByteCount! > 0)
     }
 }
 
@@ -63,7 +63,8 @@ actor OPALModelStore {
             .appendingPathComponent(artifact.filename, isDirectory: false)
 
         guard fileManager.fileExists(atPath: destination.path) else { return nil }
-        guard try fileSize(at: destination) == artifact.expectedByteCount else {
+        if let expectedByteCount = artifact.expectedByteCount,
+           try fileSize(at: destination) != expectedByteCount {
             return nil
         }
         guard try sha256(of: destination) == artifact.expectedSHA256.lowercased() else {
@@ -106,9 +107,10 @@ actor OPALModelStore {
         try fileManager.moveItem(at: temporaryURL, to: staging)
 
         let actualSize = try fileSize(at: staging)
-        guard actualSize == artifact.expectedByteCount else {
+        if let expectedByteCount = artifact.expectedByteCount,
+           actualSize != expectedByteCount {
             throw OPALModelStoreError.unexpectedFileSize(
-                expected: artifact.expectedByteCount,
+                expected: expectedByteCount,
                 actual: actualSize
             )
         }
