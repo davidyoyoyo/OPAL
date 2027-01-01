@@ -188,7 +188,19 @@ final class OPALNativeIOSResearchEngine {
         let openAlex = (try? await openAlexTask) ?? []
         let news = (try? await newsTask) ?? []
         var studies = Self.merge(crossref + openAlex)
-        guard !studies.isEmpty else { throw OPALNativeResearchError.noSources }
+        var seenNewsURLs = Set<String>()
+        let validNews = news.filter { article in
+            guard let title = article.title?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !title.isEmpty,
+                  let url = article.url,
+                  URL(string: url)?.scheme?.lowercased() == "https" else {
+                return false
+            }
+            return seenNewsURLs.insert(url).inserted
+        }
+        guard !studies.isEmpty || !validNews.isEmpty else {
+            throw OPALNativeResearchError.noSources
+        }
         // Retrieve a bounded number of open-access PDFs before AI review. This
         // is best-effort: inaccessible PDFs fall back to the indexed abstract.
         studies = await Self.enrichOpenAccessFullText(
@@ -246,9 +258,9 @@ final class OPALNativeIOSResearchEngine {
             expectedReviewIDs.contains(review.id) && seenReviewIDs.insert(review.id).inserted
         }
         let reviewByID = Dictionary(reviews.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        // AI-extracted evidence is not reportable until its quotation is found
-        // verbatim in the retrieved abstract. This blocks unsupported model
-        // paraphrases and invented opinion/survey evidence from entering counts.
+        // AI-extracted evidence is reportable only when its quotation appears
+        // verbatim in the retrieved abstract or full-text passage. This blocks
+        // unsupported paraphrases and invented opinion/survey evidence.
         let verifiedReviews = reviews.filter { review in
             guard let quote = review.exactEvidenceQuote,
                   !quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -281,17 +293,6 @@ final class OPALNativeIOSResearchEngine {
         }
 
         let synthesis = await makeSynthesis(question: cleanedQuestion, studies: studies, reviews: verifiedReviews, provider: provider)
-        var seenNewsURLs = Set<String>()
-        let validNews = news.filter { article in
-            guard let title = article.title?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !title.isEmpty,
-                  let url = article.url,
-                  URL(string: url)?.scheme?.lowercased() == "https" else {
-                return false
-            }
-            return seenNewsURLs.insert(url).inserted
-        }
-
         var sourceRows: [[String: Any]] = studies.map { study in
             let review = reviewByID[study.id]
             let verifiedReview = verifiedReviewByID[study.id]
