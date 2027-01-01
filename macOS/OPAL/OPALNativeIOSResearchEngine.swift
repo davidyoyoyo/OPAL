@@ -403,6 +403,8 @@ final class OPALNativeIOSResearchEngine {
             "report_counts": [
                 "sources_discovered": studies.count + news.count,
                 "sources_reviewed": reviews.count,
+                "full_text_sources": studies.filter { $0.fullText != nil }.count,
+                "abstract_only_sources": studies.filter { $0.fullText == nil && $0.abstract != nil }.count,
                 "topic_relevant_sources": reviews.filter { $0.evidenceType != "irrelevant" }.count,
                 "sources_with_opinions": Set(opinions.map(\.id)).count,
                 "opinion_statements": opinions.count
@@ -424,7 +426,7 @@ final class OPALNativeIOSResearchEngine {
                 } ?? []
             ],
             "metadata": [
-                "coverage_note": "Independent iOS engine: Crossref and OpenAlex scholarly metadata and abstracts, plus GDELT news article metadata. News headlines and links are discovery records only; article bodies are not fetched or classified. Public discussions, survey registries, full-text retrieval, and the Mac engine's complete source coverage are not yet included."
+                "coverage_note": "Independent iOS engine: Crossref and OpenAlex scholarly metadata and abstracts, with bounded first-pages text extraction from selected OpenAlex-marked open-access PDFs, plus GDELT news article metadata. PDF retrieval is best-effort and capped by file size, pages, and extracted characters; unavailable PDFs fall back to abstracts. News headlines and links are discovery records only; article bodies are not fetched or classified. Public discussions, survey registries, and the Mac engine's complete source coverage are not yet included."
             ],
             "ai_processing": [
                 "status": reviews.isEmpty ? "incomplete" : "completed",
@@ -432,7 +434,7 @@ final class OPALNativeIOSResearchEngine {
                 "reviewed_abstracts": reviews.count
             ],
             "source_opinion_review": [
-                "note": "The on-device model reviewed up to \(reviewLimit) abstracts in batches. Extracted findings and opinions are included only when their exact evidence quote can be matched against the retrieved abstract. No full-text review was performed. Unreviewed sources are not counted as having no opinions."
+                "note": "The on-device model reviewed up to \(reviewLimit) source passages in batches: retrieved open-access PDF text where available, otherwise indexed abstracts. PDF retrieval is bounded and best-effort. Extracted findings and opinions are included only when their exact evidence quote can be matched against the retrieved passage. Unreviewed sources are not counted as having no opinions."
             ]
         ]
 
