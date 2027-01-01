@@ -118,11 +118,11 @@
     A10000000000000000000012 /* Project Release */ = { isa = XCBuildConfiguration; buildSettings = { MACOSX_DEPLOYMENT_TARGET = 14.0; SDKROOT = macosx; SWIFT_VERSION = 5.0; }; name = Release; };
     A10000000000000000000013 /* Target Debug */ = { isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity"; INFOPLIST_KEY_NSHighResolutionCapable = YES; MACOSX_DEPLOYMENT_TARGET = 14.0; PRODUCT_BUNDLE_IDENTIFIER = com.davidyoyoyo.opal; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; }; name = Debug; };
     A10000000000000000000014 /* Target Release */ = { isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity"; INFOPLIST_KEY_NSHighResolutionCapable = YES; MACOSX_DEPLOYMENT_TARGET = 14.0; PRODUCT_BUNDLE_IDENTIFIER = com.davidyoyoyo.opal; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; }; name = Release; };
-  };
-  A10000000000000000000031 /* LlamaSwift in Frameworks */ = { isa = PBXBuildFile; productRef = A10000000000000000000033; };
+    A10000000000000000000031 /* LlamaSwift in Frameworks */ = { isa = PBXBuildFile; productRef = A10000000000000000000033; };
     A10000000000000000000032 /* LlamaSwift in iOS Frameworks */ = { isa = PBXBuildFile; productRef = A10000000000000000000034; };
     A10000000000000000000033 /* LlamaSwift */ = { isa = XCSwiftPackageProductDependency; package = A10000000000000000000035; productName = LlamaSwift; };
     A10000000000000000000034 /* LlamaSwift */ = { isa = XCSwiftPackageProductDependency; package = A10000000000000000000035; productName = LlamaSwift; };
     A10000000000000000000035 /* llama.swift */ = { isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/mattt/llama.swift"; requirement = { kind = exactVersion; version = 3.0.0; }; };
-    rootObject = A10000000000000000000001;
+  };
+  rootObject = A10000000000000000000001;
 }
