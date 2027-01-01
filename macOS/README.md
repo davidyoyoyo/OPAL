@@ -44,11 +44,13 @@ The build machine needs Xcode and Python 3.11 or newer. Open `OPAL.xcodeproj`, s
 
 After packaging, people using the current Mac app do not need Python or Terminal to start the engine.
 
-### Current AI configuration
+### Native local AI (feature branch)
 
-The current Python engine supports Cloudflare Workers AI as its only AI provider. For abstract opinion extraction, public-post stance classification and AI synthesis, open **AI configuration** in the Mac app and enter an already-authorized Cloudflare Workers AI account ID, API token and model ID. The API token is stored in the macOS Keychain and passed only to the local engine process. It is not committed to the repository or included in report exports.
+On `feature/native-on-device-ai`, the macOS app starts a loopback-only native inference bridge automatically and configures the bundled Python research engine to use it. It prefers Apple Foundation Models when the detected research language is supported and the system model is ready; otherwise it uses the app-managed Qwen3 4B GGUF candidate through llama.cpp.
 
-This is the existing implementation, not the intended final setup. The native local-AI migration will replace this as the required path. Without current AI configuration, OPAL retrieves source records and extractive summaries but leaves opinion classifications unavailable rather than guessing.
+The first fallback-model request downloads approximately 2.5 GB into OPAL's Application Support folder and verifies its SHA-256 before loading it. OPAL checks that at least 3 GB of free storage is available first. No API key, Ollama installation, or manual server startup is required. Model download progress is not yet surfaced in the UI.
+
+This is still under development. The native Mac path needs a successful Xcode build and end-to-end research validation. The iOS app still requires a separately hosted research backend until the shared native research engine is implemented.
 
 ## Build the iOS app
 
