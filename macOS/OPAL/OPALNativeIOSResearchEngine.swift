@@ -295,7 +295,7 @@ final class OPALNativeIOSResearchEngine {
         var sourceRows: [[String: Any]] = studies.map { study in
             let review = reviewByID[study.id]
             let verifiedReview = verifiedReviewByID[study.id]
-            let reviewedText = study.fullText ?? study.abstract ?? ""
+            let reviewedText = review == nil ? "" : (study.fullText ?? study.abstract ?? "")
             let relevance: String
             if review == nil {
                 relevance = "not_reviewed"
