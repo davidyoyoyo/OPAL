@@ -64,6 +64,15 @@ enum OPALAIProviderFactory {
 #endif
         return nil
     }
+
+    /// Prefer Apple's built-in on-device model when ready for the requested
+    /// language; otherwise use OPAL's managed GGUF model.
+    static func makePreferredProvider(for locale: Locale) -> any OPALAIProvider {
+        if let appleProvider = makeAppleProviderIfAvailable(for: locale) {
+            return appleProvider
+        }
+        return OPALLlamaProvider()
+    }
 }
 
 #if canImport(FoundationModels)
