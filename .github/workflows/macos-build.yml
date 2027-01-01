@@ -2,7 +2,7 @@ name: Apple app build
 
 on:
   push:
-    branches: ["opal-macos-clean-sync", "feature/native-on-device-ai"]
+    branches: ["opal-macos-clean-sync", "feature/native-on-device-ai", "feature/native-on-device-ai-copy"]
     paths:
       - "macOS/**"
       - "backend/**"
