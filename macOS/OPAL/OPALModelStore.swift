@@ -20,7 +20,7 @@ struct OPALModelArtifact: Sendable {
             && downloadURL.scheme?.lowercased() == "https"
             && expectedSHA256.count == 64
             && expectedSHA256.allSatisfy(\.isHexDigit)
-            && (expectedByteCount == nil || expectedByteCount! > 0)
+            && (expectedByteCount.map { $0 > 0 } ?? true)
     }
 }
 
