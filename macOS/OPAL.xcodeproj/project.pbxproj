@@ -32,7 +32,7 @@
     };
     A10000000000000000000006 /* OPAL sources */ = {
       isa = PBXGroup;
-      children = (A10000000000000000000009, A1000000000000000000000A, A10000000000000000000020, A10000000000000000000022, A10000000000000000000024, A10000000000000000000041, A10000000000000000000042, A10000000000000000000043, A10000000000000000000050, A10000000000000000000052);
+      children = (A10000000000000000000009, A1000000000000000000000A, A10000000000000000000020, A10000000000000000000022, A10000000000000000000024, A10000000000000000000041, A10000000000000000000042, A10000000000000000000043, A10000000000000000000050, A10000000000000000000052, A10000000000000000000054, A10000000000000000000055);
       path = OPAL;
       sourceTree = "<group>";
     };
@@ -50,6 +50,8 @@
     A10000000000000000000043 /* OPALLlamaProvider.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OPALLlamaProvider.swift; sourceTree = "<group>"; };
     A10000000000000000000050 /* OPALNativeAIHTTPServer.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OPALNativeAIHTTPServer.swift; sourceTree = "<group>"; };
     A10000000000000000000052 /* OPALNativeIOSResearchEngine.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OPALNativeIOSResearchEngine.swift; sourceTree = "<group>"; };
+    A10000000000000000000054 /* GenerateAppIcon.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GenerateAppIcon.swift; sourceTree = "<group>"; };
+    A10000000000000000000055 /* Assets.xcassets */ = { isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
     A10000000000000000000009 /* OPALApp.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OPALApp.swift; sourceTree = "<group>"; };
     A1000000000000000000000A /* ContentView.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
     A10000000000000000000016 /* OPAL iOS.app */ = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "OPAL iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -66,16 +68,40 @@
     A10000000000000000000048 /* OPALModelCatalog.swift in iOS Sources */ = { isa = PBXBuildFile; fileRef = A10000000000000000000042; };
     A10000000000000000000049 /* OPALLlamaProvider.swift in iOS Sources */ = { isa = PBXBuildFile; fileRef = A10000000000000000000043; };
     A10000000000000000000053 /* OPALNativeIOSResearchEngine.swift in iOS Sources */ = { isa = PBXBuildFile; fileRef = A10000000000000000000052; };
+    A10000000000000000000056 /* Assets.xcassets in macOS Resources */ = { isa = PBXBuildFile; fileRef = A10000000000000000000055; };
+    A10000000000000000000057 /* Assets.xcassets in iOS Resources */ = { isa = PBXBuildFile; fileRef = A10000000000000000000055; };
     A1000000000000000000000B /* OPALApp.swift in Sources */ = { isa = PBXBuildFile; fileRef = A10000000000000000000009; };
     A10000000000000000000017 /* OPALApp.swift in iOS Sources */ = { isa = PBXBuildFile; fileRef = A10000000000000000000009; };
     A10000000000000000000018 /* ContentView.swift in iOS Sources */ = { isa = PBXBuildFile; fileRef = A1000000000000000000000A; };
     A1000000000000000000000C /* ContentView.swift in Sources */ = { isa = PBXBuildFile; fileRef = A1000000000000000000000A; };
     A10000000000000000000019 /* iOS Sources phase */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000017, A10000000000000000000018, A10000000000000000000026, A10000000000000000000047, A10000000000000000000048, A10000000000000000000049, A10000000000000000000053); runOnlyForDeploymentPostprocessing = 0; };
     A1000000000000000000001A /* iOS Frameworks phase */ = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000032 /* LlamaSwift in iOS Frameworks */,); runOnlyForDeploymentPostprocessing = 0; };
-    A1000000000000000000001B /* iOS Resources phase */ = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+    A1000000000000000000001B /* iOS Resources phase */ = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000057 /* Assets.xcassets in iOS Resources */,); runOnlyForDeploymentPostprocessing = 0; };
     A1000000000000000000000D /* Sources phase */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A1000000000000000000000B, A1000000000000000000000C, A10000000000000000000021, A10000000000000000000023, A10000000000000000000025, A10000000000000000000044, A10000000000000000000045, A10000000000000000000046, A10000000000000000000051); runOnlyForDeploymentPostprocessing = 0; };
     A1000000000000000000000E /* Frameworks phase */ = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000031 /* LlamaSwift in Frameworks */,); runOnlyForDeploymentPostprocessing = 0; };
-    A1000000000000000000000F /* Resources phase */ = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+    A1000000000000000000000F /* Resources phase */ = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000056 /* Assets.xcassets in macOS Resources */,); runOnlyForDeploymentPostprocessing = 0; };
+    A10000000000000000000058 /* Generate OPAL app icon for macOS */ = {
+      isa = PBXShellScriptBuildPhase;
+      buildActionMask = 2147483647;
+      files = ();
+      inputPaths = ();
+      name = "Generate OPAL app icon";
+      outputPaths = ("$(SRCROOT)/OPAL/Assets.xcassets/AppIcon.appiconset/OPAL.png",);
+      runOnlyForDeploymentPostprocessing = 0;
+      shellPath = /bin/bash;
+      shellScript = "set -euo pipefail\\nICON_DIR=\\"$(SRCROOT)/OPAL/Assets.xcassets/AppIcon.appiconset\\"\\n/usr/bin/swift \\"$(SRCROOT)/OPAL/GenerateAppIcon.swift\\" \\"$ICON_DIR/OPAL.png\\"\\n";
+    };
+    A10000000000000000000059 /* Generate OPAL app icon for iOS */ = {
+      isa = PBXShellScriptBuildPhase;
+      buildActionMask = 2147483647;
+      files = ();
+      inputPaths = ();
+      name = "Generate OPAL app icon";
+      outputPaths = ("$(SRCROOT)/OPAL/Assets.xcassets/AppIcon.appiconset/OPAL.png",);
+      runOnlyForDeploymentPostprocessing = 0;
+      shellPath = /bin/bash;
+      shellScript = "set -euo pipefail\\nICON_DIR=\\"$(SRCROOT)/OPAL/Assets.xcassets/AppIcon.appiconset\\"\\n/usr/bin/swift \\"$(SRCROOT)/OPAL/GenerateAppIcon.swift\\" \\"$ICON_DIR/OPAL.png\\"\\n";
+    };
     A10000000000000000000015 /* Bundle OPAL Python engine */ = {
       isa = PBXShellScriptBuildPhase;
       buildActionMask = 2147483647;
@@ -92,7 +118,7 @@
       isa = PBXNativeTarget;
       packageProductDependencies = (A10000000000000000000034 /* LlamaSwift */,);
       buildConfigurationList = A1000000000000000000001D;
-      buildPhases = (A10000000000000000000019, A1000000000000000000001A, A1000000000000000000001B);
+      buildPhases = (A10000000000000000000019, A1000000000000000000001A, A10000000000000000000059, A1000000000000000000001B);
       buildRules = ();
       dependencies = ();
       name = "OPAL iOS";
@@ -104,7 +130,7 @@
       isa = PBXNativeTarget;
       packageProductDependencies = (A10000000000000000000033 /* LlamaSwift */,);
       buildConfigurationList = A10000000000000000000010;
-      buildPhases = (A1000000000000000000000D, A1000000000000000000000E, A1000000000000000000000F, A10000000000000000000015);
+      buildPhases = (A1000000000000000000000D, A1000000000000000000000E, A10000000000000000000058, A1000000000000000000000F, A10000000000000000000015);
       buildRules = ();
       dependencies = ();
       name = OPAL;
@@ -115,12 +141,12 @@
     A10000000000000000000002 /* Project configs */ = { isa = XCConfigurationList; buildConfigurations = (A10000000000000000000011, A10000000000000000000012); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
     A10000000000000000000010 /* Target configs */ = { isa = XCConfigurationList; buildConfigurations = (A10000000000000000000013, A10000000000000000000014); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
     A1000000000000000000001D /* iOS target configs */ = { isa = XCConfigurationList; buildConfigurations = (A1000000000000000000001E, A1000000000000000000001F); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-    A1000000000000000000001E /* iOS Debug */ = { isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = OPAL; INFOPLIST_KEY_CFBundleVersion = "$(CURRENT_PROJECT_VERSION)"; INFOPLIST_KEY_OPAL_API_BASE_URL = "$(OPAL_API_BASE_URL)"; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; MARKETING_VERSION = 1.0; OPAL_API_BASE_URL = ""; PRODUCT_BUNDLE_IDENTIFIER = com.davidyoyoyo.opal.ios; PRODUCT_NAME = "OPAL iOS"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
-    A1000000000000000000001F /* iOS Release */ = { isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = OPAL; INFOPLIST_KEY_CFBundleVersion = "$(CURRENT_PROJECT_VERSION)"; INFOPLIST_KEY_OPAL_API_BASE_URL = "$(OPAL_API_BASE_URL)"; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; MARKETING_VERSION = 1.0; OPAL_API_BASE_URL = ""; PRODUCT_BUNDLE_IDENTIFIER = com.davidyoyoyo.opal.ios; PRODUCT_NAME = "OPAL iOS"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release; };
+    A1000000000000000000001E /* iOS Debug */ = { isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; INFOPLIST_KEY_CFBundleDisplayName = OPAL; INFOPLIST_KEY_CFBundleVersion = "$(CURRENT_PROJECT_VERSION)"; INFOPLIST_KEY_OPAL_API_BASE_URL = "$(OPAL_API_BASE_URL)"; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; MARKETING_VERSION = 1.0; OPAL_API_BASE_URL = ""; PRODUCT_BUNDLE_IDENTIFIER = com.davidyoyoyo.opal.ios; PRODUCT_NAME = "OPAL iOS"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+    A1000000000000000000001F /* iOS Release */ = { isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; INFOPLIST_KEY_CFBundleDisplayName = OPAL; INFOPLIST_KEY_CFBundleVersion = "$(CURRENT_PROJECT_VERSION)"; INFOPLIST_KEY_OPAL_API_BASE_URL = "$(OPAL_API_BASE_URL)"; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; IPHONEOS_DEPLOYMENT_TARGET = 17.0; MARKETING_VERSION = 1.0; OPAL_API_BASE_URL = ""; PRODUCT_BUNDLE_IDENTIFIER = com.davidyoyoyo.opal.ios; PRODUCT_NAME = "OPAL iOS"; SDKROOT = iphoneos; SUPPORTED_PLATFORMS = "iphoneos iphonesimulator"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release; };
     A10000000000000000000011 /* Project Debug */ = { isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; MACOSX_DEPLOYMENT_TARGET = 14.0; SDKROOT = macosx; SWIFT_VERSION = 5.0; }; name = Debug; };
     A10000000000000000000012 /* Project Release */ = { isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; MACOSX_DEPLOYMENT_TARGET = 14.0; SDKROOT = macosx; SWIFT_VERSION = 5.0; }; name = Release; };
-    A10000000000000000000013 /* Target Debug */ = { isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = OPAL; INFOPLIST_KEY_CFBundleVersion = "$(CURRENT_PROJECT_VERSION)"; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity"; INFOPLIST_KEY_NSHighResolutionCapable = YES; MACOSX_DEPLOYMENT_TARGET = 14.0; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = com.davidyoyoyo.opal; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; }; name = Debug; };
-    A10000000000000000000014 /* Target Release */ = { isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = OPAL; INFOPLIST_KEY_CFBundleVersion = "$(CURRENT_PROJECT_VERSION)"; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity"; INFOPLIST_KEY_NSHighResolutionCapable = YES; MACOSX_DEPLOYMENT_TARGET = 14.0; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = com.davidyoyoyo.opal; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; }; name = Release; };
+    A10000000000000000000013 /* Target Debug */ = { isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; INFOPLIST_KEY_CFBundleDisplayName = OPAL; INFOPLIST_KEY_CFBundleVersion = "$(CURRENT_PROJECT_VERSION)"; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity"; INFOPLIST_KEY_NSHighResolutionCapable = YES; MACOSX_DEPLOYMENT_TARGET = 14.0; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = com.davidyoyoyo.opal; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; }; name = Debug; };
+    A10000000000000000000014 /* Target Release */ = { isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; GENERATE_INFOPLIST_FILE = YES; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; INFOPLIST_KEY_CFBundleDisplayName = OPAL; INFOPLIST_KEY_CFBundleVersion = "$(CURRENT_PROJECT_VERSION)"; INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity"; INFOPLIST_KEY_NSHighResolutionCapable = YES; MACOSX_DEPLOYMENT_TARGET = 14.0; MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = com.davidyoyoyo.opal; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_EMIT_LOC_STRINGS = YES; SWIFT_VERSION = 5.0; }; name = Release; };
     A10000000000000000000031 /* LlamaSwift in Frameworks */ = { isa = PBXBuildFile; productRef = A10000000000000000000033; };
     A10000000000000000000032 /* LlamaSwift in iOS Frameworks */ = { isa = PBXBuildFile; productRef = A10000000000000000000034; };
     A10000000000000000000033 /* LlamaSwift */ = { isa = XCSwiftPackageProductDependency; package = A10000000000000000000035; productName = LlamaSwift; };
