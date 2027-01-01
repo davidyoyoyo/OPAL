@@ -342,7 +342,6 @@ struct ContentView: View {
     @State private var research: ResearchPayload?
     @State private var exportDocument: ExcelReportDocument?
     @State private var showingFileExporter = false
-    @State private var showingAISettings = false
 
     private let ink = Color(red: 0.12, green: 0.16, blue: 0.22)
     private let muted = Color(red: 0.43, green: 0.48, blue: 0.55)
@@ -372,13 +371,6 @@ struct ContentView: View {
             }
             exportDocument = nil
         }
-        #if os(macOS)
-        .sheet(isPresented: $showingAISettings) {
-            AISettingsView {
-                Task { await restartEngineAfterSettingsChange() }
-            }
-        }
-        #endif
         .task {
             await startEngineAutomatically()
         }
@@ -433,16 +425,6 @@ struct ContentView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .buttonStyle(.plain)
                 .foregroundStyle(accent)
-                #if os(macOS)
-                Button {
-                    showingAISettings = true
-                } label: {
-                    Label("AI configuration", systemImage: "slider.horizontal.3")
-                }
-                .font(.system(size: 11, weight: .semibold))
-                .buttonStyle(.plain)
-                .foregroundStyle(accent)
-                #endif
             }
             .padding(13)
             .background(.white.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
