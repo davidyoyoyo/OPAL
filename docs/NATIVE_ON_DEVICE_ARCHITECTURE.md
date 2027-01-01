@@ -122,7 +122,7 @@ The current branch now contains:
 - deterministic verification of each extracted iOS finding/opinion quote against the retrieved source passage (open-access PDF text or abstract), including checks that reported percentages and sample sizes actually appear in the quoted text;
 - explicit iOS report counts for retrieved full-text sources versus abstract-only sources, reviewed versus unreviewed sources, uncertain relevance, and verified evidence, with source coverage notes that disclose bounded PDF extraction and fallback behavior;
 - iOS AI review coverage records attempted/successful/failed batches, missing model results, and verified-source counts; an incomplete batch is reported as partial/incomplete rather than silently marked completed;
-- iOS source details display the actual reviewed passage excerpt and distinguish open-access PDF text from abstract text;
+- iOS source details display the actual passage excerpt only when the model reviewed that record, and distinguish open-access PDF text from abstract text; unreviewed sources are not mislabeled as reviewed;
 - deterministic iOS report distributions for publication year and verified evidence type are rendered as native charts; chart values are derived from retrieved study metadata and quote-verified evidence, not generated percentages;
 - cross-study iOS synthesis now receives only exact quote-verified findings, survey results, and qualitative opinions (not contextual/irrelevant records or model-generated summaries); the overview and every key point must cite valid source IDs from that verified set;
 - iOS report evidence fields display the exact matched source quotation rather than an AI-generated paraphrase, so generated summaries cannot be mistaken for source text;
