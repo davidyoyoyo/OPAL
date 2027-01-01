@@ -725,7 +725,8 @@ final class OPALNativeIOSResearchEngine {
                 delegate: delegate
             )
             guard let http = response as? HTTPURLResponse,
-                  (200..<300).contains(http.statusCode) else {
+                  (200..<300).contains(http.statusCode),
+                  http.url?.scheme?.lowercased() == "https" else {
                 return nil
             }
             let attributes = try FileManager.default.attributesOfItem(atPath: temporaryURL.path)
