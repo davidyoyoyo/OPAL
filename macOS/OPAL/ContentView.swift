@@ -635,7 +635,7 @@ struct ContentView: View {
 
     private var connectionReadyMessage: String {
         #if os(macOS)
-        "The local Python research engine is responding."
+        "Local research engine ready. AI analysis stays on this device; a fallback model may download automatically on first use."
         #else
         "Connected to the OPAL research service."
         #endif
@@ -977,7 +977,7 @@ struct ContentView: View {
         do {
             try await EngineRuntime.shared.ensureRunning()
             engineConnected = true
-            engineMessage = "The local Python research engine is ready."
+            engineMessage = "Local research engine ready. AI analysis stays on this device; a fallback model may download automatically on first use."
         } catch {
             engineConnected = false
             engineMessage = error.localizedDescription
@@ -985,7 +985,7 @@ struct ContentView: View {
         }
         #else
         engineConnected = true
-        engineMessage = "On-device research is ready. Scholarly records are retrieved online; AI analysis runs locally."
+        engineMessage = "On-device research is ready. Scholarly records are retrieved online; AI analysis stays on this iPhone. A fallback model may download automatically on first use."
         #endif
     }
 
@@ -994,14 +994,14 @@ struct ContentView: View {
         do {
             try await EngineRuntime.shared.ensureRunning()
             engineConnected = true
-            engineMessage = "The local Python research engine is ready."
+            engineMessage = "Local research engine ready. AI analysis stays on this device; a fallback model may download automatically on first use."
         } catch {
             engineConnected = false
             engineMessage = error.localizedDescription
         }
         #else
         engineConnected = true
-        engineMessage = "On-device research is ready. Internet access is used for source discovery; the AI model runs on this iPhone."
+        engineMessage = "On-device research is ready. Scholarly records are retrieved online; AI analysis stays on this iPhone. A fallback model may download automatically on first use."
         #endif
     }
 
