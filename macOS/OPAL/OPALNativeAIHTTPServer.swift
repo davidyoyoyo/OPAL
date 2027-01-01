@@ -31,17 +31,28 @@ final class OPALNativeAIHTTPServer {
         }
 
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            let lock = NSLock()
             var resumed = false
             newListener.stateUpdateHandler = { state in
+                lock.lock()
+                let shouldResume = !resumed && (
+                    state == .ready
+                    || {
+                        if case .failed = state { return true }
+                        if case .cancelled = state { return true }
+                        return false
+                    }()
+                )
+                if shouldResume { resumed = true }
+                lock.unlock()
+
+                guard shouldResume else { return }
                 switch state {
-                case .ready where !resumed:
-                    resumed = true
+                case .ready:
                     continuation.resume()
-                case .failed(let error) where !resumed:
-                    resumed = true
+                case .failed(let error):
                     continuation.resume(throwing: error)
-                case .cancelled where !resumed:
-                    resumed = true
+                case .cancelled:
                     continuation.resume(throwing: URLError(.cancelled))
                 default:
                     break
