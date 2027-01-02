@@ -942,7 +942,7 @@ struct ContentView: View {
                         }
                     }
                 }
-                ForEach(result.discussions.prefix(30)) { post in
+                ForEach(result.discussions.prefix(80)) { post in
                     VStack(alignment: .leading, spacing: 5) {
                         HStack {
                             Text(post.platform.isEmpty ? "Public post" : post.platform)
