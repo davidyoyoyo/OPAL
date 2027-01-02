@@ -739,6 +739,7 @@ struct ContentView: View {
                 metricCard("Opinion sources", value: result.counts["sources_with_opinions"])
                 metricCard("Opinion statements", value: result.counts["opinion_statements"])
                 metricCard("Discussion posts reviewed", value: result.counts["public_discussion_posts_reviewed"])
+                metricCard("Posts with no opinion", value: result.counts["public_discussion_posts_without_opinion"])
                 metricCard("Public discussion opinions", value: result.counts["public_discussion_opinions"])
             }
 
