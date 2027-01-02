@@ -219,7 +219,7 @@ actor OPALLlamaRuntime {
                 }
             }
 
-            guard currentPosition < contextTokenLimit else { break }
+            guard Int(currentPosition) < contextTokenLimit else { break }
             batch.n_tokens = 1
             batch.token[0] = nextToken
             batch.pos[0] = currentPosition
