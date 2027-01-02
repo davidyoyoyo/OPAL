@@ -229,7 +229,8 @@ private struct ResearchPayload {
             "sources_discovered", "sources_reviewed", "full_text_sources",
             "abstract_only_sources", "topic_relevant_sources",
             "uncertain_relevance_sources", "sources_with_opinions",
-            "opinion_statements"
+            "opinion_statements", "public_discussion_posts_reviewed",
+            "public_discussion_opinions"
         ] {
             if let number = rawCounts[key] as? NSNumber {
                 parsedCounts[key] = number.intValue
@@ -736,7 +737,9 @@ struct ContentView: View {
                 metricCard("Topic-relevant", value: result.counts["topic_relevant_sources"])
                 metricCard("Uncertain relevance", value: result.counts["uncertain_relevance_sources"])
                 metricCard("Opinion sources", value: result.counts["sources_with_opinions"])
-                metricCard("Opinion statements", value: result.counts["opinion_statements"])
+                metricCard("Opinion statements", value: result.counts["opinion_statements"]),
+                metricCard("Discussion posts reviewed", value: result.counts["public_discussion_posts_reviewed"]),
+                metricCard("Public discussion opinions", value: result.counts["public_discussion_opinions"])
             }
 
             if !result.publicationYearCounts.isEmpty {
