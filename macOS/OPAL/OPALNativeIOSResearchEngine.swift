@@ -428,7 +428,7 @@ final class OPALNativeIOSResearchEngine {
                 "url": url,
                 "source_type": "public_discussion",
                 "topic_relevance": modelReview == nil ? "not_reviewed" : (verifiedReview == nil ? "not_verified" : "relevant"),
-                "opinion_status": modelReview == nil ? "not_reviewed" : (verifiedReview != nil ? "opinion_found" : (modelReview.stance == "no_opinion" && modelReview.exactEvidenceQuote == nil ? "no_opinion_found_in_reviewed_post" : "unverified_model_classification")),
+                "opinion_status": modelReview == nil ? "not_reviewed" : (verifiedReview != nil ? "opinion_found" : (modelReview?.stance == "no_opinion" && modelReview?.exactEvidenceQuote == nil ? "no_opinion_found_in_reviewed_post" : "unverified_model_classification")),
                 "abstract": "",
                 "reviewed_text_excerpt": String(text.prefix(1_800)),
                 "reviewed_text_type": "public_post",
