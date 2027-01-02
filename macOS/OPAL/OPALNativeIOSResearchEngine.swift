@@ -389,7 +389,12 @@ final class OPALNativeIOSResearchEngine {
                 "opinion_status": review == nil
                     ? "not_reviewed"
                     : (verifiedReview == nil
-                        ? "no_verified_evidence_quote"
+                        ? ((review?.stance == "no_opinion"
+                            || review?.stance == "not_applicable"
+                            || review?.evidenceType == "contextual_information"
+                            || review?.evidenceType == "irrelevant")
+                            ? "no_opinion_found_in_reviewed_text"
+                            : "no_verified_evidence_quote")
                         : ((verifiedReview?.evidenceType == "survey_result"
                             || (verifiedReview?.evidenceType == "qualitative_opinion"
                                 && !["no_opinion", "not_applicable", "unclear"].contains(verifiedReview?.stance ?? "unclear")))
@@ -562,6 +567,12 @@ final class OPALNativeIOSResearchEngine {
         let reportCounts: [String: Any] = [
             "sources_discovered": studies.count + validNews.count + validBlueskyPosts.count,
             "sources_reviewed": reviews.count + discussionReviews.count,
+            "scholarly_sources_reviewed_without_opinion": reviews.filter {
+                $0.stance == "no_opinion"
+                    || $0.stance == "not_applicable"
+                    || $0.evidenceType == "contextual_information"
+                    || $0.evidenceType == "irrelevant"
+            }.count,
             "full_text_sources": studies.filter { $0.fullText != nil }.count,
             "abstract_only_sources": studies.filter { $0.fullText == nil && $0.abstract != nil }.count,
             "topic_relevant_sources": reviews.filter { !["irrelevant", "unclear"].contains($0.evidenceType) }.count + verifiedDiscussionReviews.count,
