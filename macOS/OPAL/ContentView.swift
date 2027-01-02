@@ -841,8 +841,8 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("AI review diagnostics")
                             .font(.system(size: 10, weight: .semibold))
-                        ForEach(Array(result.aiDiagnostics.enumerated()), id: \.offset) { _, message in
-                            Text(message)
+                        ForEach(Array(result.aiDiagnostics.enumerated()), id: \.offset) { item in
+                            Text(item.element)
                                 .font(.system(size: 10))
                                 .foregroundStyle(.orange)
                                 .textSelection(.enabled)
