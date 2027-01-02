@@ -123,6 +123,7 @@ private struct ResearchPayload {
     let synthesisPoints: [FindingRow]
     let coverageNote: String
     let aiStatus: String
+    let aiDiagnostics: [String]
     let opinionReviewNote: String
 
     init(data: Data) throws {
@@ -280,6 +281,10 @@ private struct ResearchPayload {
         }
         let ai = root["ai_processing"] as? [String: Any] ?? [:]
         self.aiStatus = ai["status"] as? String ?? "unknown"
+        let scholarlyErrors = ai["scholarly_batch_errors"] as? [String] ?? []
+        let discussionErrors = ai["discussion_batch_errors"] as? [String] ?? []
+        self.aiDiagnostics = scholarlyErrors.map { "Scholarly review: \($0)" }
+            + discussionErrors.map { "Public discussion review: \($0)" }
         let review = root["source_opinion_review"] as? [String: Any] ?? [:]
         self.opinionReviewNote = review["note"] as? String ?? "No opinion review details were returned."
     }
@@ -832,6 +837,19 @@ struct ContentView: View {
                 Text(result.opinionReviewNote)
                     .font(.system(size: 10))
                     .foregroundStyle(muted)
+                if !result.aiDiagnostics.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("AI review diagnostics")
+                            .font(.system(size: 10, weight: .semibold))
+                        ForEach(Array(result.aiDiagnostics.enumerated()), id: \.offset) { _, message in
+                            Text(message)
+                                .font(.system(size: 10))
+                                .foregroundStyle(.orange)
+                                .textSelection(.enabled)
+                        }
+                    }
+                    .padding(.top, 5)
+                }
             }
 
             if !result.findings.isEmpty {
