@@ -258,17 +258,17 @@ final class OPALNativeIOSResearchEngine {
         var reviews: [EvidenceReview] = []
         var successfulReviewBatches = 0
         var failedReviewBatches = 0
-        let groups: [Int] = Array(stride(from: 0, to: reviewable.count, by: 3))
+        let groups: [Int] = Array(stride(from: 0, to: reviewable.count, by: 2))
         let reviewArray = Array(reviewable)
 
         for start in groups {
-            let batch = reviewArray[start..<min(start + 3, reviewArray.count)]
+            let batch = reviewArray[start..<min(start + 2, reviewArray.count)]
             do {
                 let records = batch.map { study in
                     [
                         "id": study.id,
                         "title": study.title,
-                        "source_text": String((study.fullText ?? study.abstract ?? "").prefix(12_000))
+                        "source_text": String((study.fullText ?? study.abstract ?? "").prefix(4_000))
                     ]
                 }
                 let input = try JSONSerialization.data(withJSONObject: records)
@@ -669,7 +669,7 @@ final class OPALNativeIOSResearchEngine {
             guard let id = post.uri,
                   let text = post.record?.text?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !text.isEmpty else { return nil }
-            return (id, String(text.prefix(3_000)))
+            return (id, String(text.prefix(1_200)))
         }.prefix(80)
         let records = Array(reviewable)
         guard !records.isEmpty else { return [] }
