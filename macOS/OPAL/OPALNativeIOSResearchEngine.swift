@@ -580,9 +580,12 @@ final class OPALNativeIOSResearchEngine {
             || (failedReviewBatches == 0 && reviews.count == reviewArray.count)
         let discussionReviewComplete = discussionReviewLimit == 0
             || discussionReviews.count == discussionReviewLimit
-        let aiProcessingStatus = scholarlyReviewComplete && discussionReviewComplete
-            ? "completed"
-            : (reviews.isEmpty && discussionReviews.isEmpty ? "incomplete" : "partial")
+        let noReviewableEvidence = reviewArray.isEmpty && discussionReviewLimit == 0
+        let aiProcessingStatus = noReviewableEvidence
+            ? "not_started_no_reviewable_sources"
+            : (scholarlyReviewComplete && discussionReviewComplete
+                ? "completed"
+                : (reviews.isEmpty && discussionReviews.isEmpty ? "incomplete" : "partial"))
         let aiProcessing: [String: Any] = [
             "status": aiProcessingStatus,
             "provider": provider.identifier,
