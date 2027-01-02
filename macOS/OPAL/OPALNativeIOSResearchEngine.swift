@@ -455,7 +455,11 @@ final class OPALNativeIOSResearchEngine {
                 "url": url,
                 "source_type": "public_discussion",
                 "topic_relevance": modelReview == nil ? "not_reviewed" : (verifiedReview == nil ? "not_verified" : "relevant"),
-                "opinion_status": modelReview == nil ? "not_reviewed" : (verifiedReview != nil ? "opinion_found" : (modelReview?.stance == "no_opinion" && modelReview?.exactEvidenceQuote == nil ? "no_opinion_found_in_reviewed_post" : "unverified_model_classification")),
+                "opinion_status": modelReview == nil
+                    ? "not_reviewed"
+                    : (verifiedReview?.stance == "no_opinion"
+                        ? "no_opinion_found_in_reviewed_post"
+                        : (verifiedReview != nil ? "opinion_found" : "unverified_model_classification")),
                 "abstract": "",
                 "reviewed_text_excerpt": String(text.prefix(1_800)),
                 "reviewed_text_type": "public_post",
@@ -546,7 +550,7 @@ final class OPALNativeIOSResearchEngine {
 
         let discussionMessage = validBlueskyPosts.isEmpty
             ? "Bluesky returned no public posts for this query, or the service was unavailable."
-            : "\(verifiedDiscussionReviews.count) explicit opinion excerpts were verified from \(validBlueskyPosts.count) retrieved public Bluesky posts after reviewing up to 80 posts. This is a platform-specific search sample, not a representative poll of the public."
+            : "\(verifiedDiscussionOpinions.count) public-discussion opinions were verified and \(verifiedDiscussionNoOpinion.count) posts were classified as containing no opinion, from \(validBlueskyPosts.count) retrieved public Bluesky posts after reviewing up to 80 posts. This is a platform-specific search sample, not a representative poll of the public."
         let surveyMessage = surveyRows.isEmpty
             ? "No explicit survey results were identified in the reviewed source passages. This does not mean no surveys exist."
             : "Survey-like results were extracted from reviewed source passages; original methods and denominators still require verification."
@@ -564,7 +568,7 @@ final class OPALNativeIOSResearchEngine {
         }
 
         let evidenceTypes = verifiedReviews.map { $0.evidenceType }
-            + verifiedDiscussionReviews.map { _ in "public_discussion_opinion" }
+            + verifiedDiscussionOpinions.map { _ in "public_discussion_opinion" }
         let groupedEvidenceTypes: [String: [String]] = Dictionary(
             grouping: evidenceTypes,
             by: { evidenceType in evidenceType }
