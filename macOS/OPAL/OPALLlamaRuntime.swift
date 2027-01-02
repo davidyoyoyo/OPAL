@@ -97,6 +97,12 @@ actor OPALLlamaRuntime {
             throw OPALLlamaRuntimeError.modelNotLoaded
         }
 
+        // Every call is a separate extraction task, not a continuation of the
+        // previous source batch. Clear the KV cache before reusing position 0;
+        // otherwise old batch tokens remain in the context and contaminate or
+        // break subsequent generations.
+        llama_memory_clear(llama_get_memory(context), true)
+
         // Qwen3 chat format. /no_think keeps extraction responses concise and
         // avoids spending the output budget on a reasoning trace.
         let prompt = """
