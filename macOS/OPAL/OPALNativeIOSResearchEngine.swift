@@ -519,7 +519,7 @@ final class OPALNativeIOSResearchEngine {
 
         let discussionMessage = validBlueskyPosts.isEmpty
             ? "Bluesky returned no public posts for this query, or the service was unavailable."
-            : "\(verifiedDiscussionReviews.count) explicit opinion excerpts were verified from \(validBlueskyPosts.count) retrieved public Bluesky posts. This is a platform-specific search sample, not a representative poll of the public."
+            : "\(verifiedDiscussionReviews.count) explicit opinion excerpts were verified from \(validBlueskyPosts.count) retrieved public Bluesky posts after reviewing up to 80 posts. This is a platform-specific search sample, not a representative poll of the public."
         let surveyMessage = surveyRows.isEmpty
             ? "No explicit survey results were identified in the reviewed source passages. This does not mean no surveys exist."
             : "Survey-like results were extracted from reviewed source passages; original methods and denominators still require verification."
@@ -562,7 +562,7 @@ final class OPALNativeIOSResearchEngine {
         let metadata: [String: Any] = [
             "coverage_note": "Independent iOS engine: Crossref and OpenAlex scholarly metadata and abstracts, with bounded first-pages text extraction from selected OpenAlex-marked open-access PDFs; GDELT news article metadata; and public Bluesky posts. PDF retrieval is best-effort and capped by file size, pages, and extracted characters; unavailable PDFs fall back to abstracts. News headlines and links are discovery records only; article bodies are not fetched or classified. Bluesky results are a platform-specific search sample, not a representative public-opinion poll. Survey registries and the Mac engine's complete source coverage are not yet included."
         ]
-        let discussionReviewLimit = min(validBlueskyPosts.count, 30)
+        let discussionReviewLimit = min(validBlueskyPosts.count, 80)
         let discussionAttemptedBatches = (discussionReviewLimit + 4) / 5
         let scholarlyReviewComplete = reviewArray.isEmpty
             || (failedReviewBatches == 0 && reviews.count == reviewArray.count)
@@ -583,6 +583,7 @@ final class OPALNativeIOSResearchEngine {
             "verified_sources": verifiedReviews.count,
             "reviewed_abstracts": reviews.count,
             "discussion_posts_submitted": discussionReviewLimit,
+            "discussion_review_batch_size": 5,
             "discussion_attempted_batches": discussionAttemptedBatches,
             "discussion_posts_reviewed": discussionReviews.count,
             "discussion_opinions_verified": verifiedDiscussionReviews.count
@@ -669,7 +670,7 @@ final class OPALNativeIOSResearchEngine {
                   let text = post.record?.text?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !text.isEmpty else { return nil }
             return (id, String(text.prefix(3_000)))
-        }.prefix(30)
+        }.prefix(80)
         let records = Array(reviewable)
         guard !records.isEmpty else { return [] }
 
