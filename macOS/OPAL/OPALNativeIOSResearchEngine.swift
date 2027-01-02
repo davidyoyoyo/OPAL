@@ -567,7 +567,9 @@ final class OPALNativeIOSResearchEngine {
             "topic_relevant_sources": reviews.filter { !["irrelevant", "unclear"].contains($0.evidenceType) }.count + verifiedDiscussionReviews.count,
             "uncertain_relevance_sources": reviews.filter { $0.evidenceType == "unclear" }.count,
             "sources_with_opinions": Set(opinions.map(\.id)).union(verifiedDiscussionReviews.map(\.id)).count,
-            "opinion_statements": opinions.count + verifiedDiscussionReviews.count
+            "opinion_statements": opinions.count + verifiedDiscussionReviews.count,
+            "public_discussion_posts_reviewed": discussionReviews.count,
+            "public_discussion_opinions": verifiedDiscussionReviews.count
         ]
         let metadata: [String: Any] = [
             "coverage_note": "Independent iOS engine: Crossref and OpenAlex scholarly metadata and abstracts, with bounded first-pages text extraction from selected OpenAlex-marked open-access PDFs; GDELT news article metadata; and public Bluesky posts. PDF retrieval is best-effort and capped by file size, pages, and extracted characters; unavailable PDFs fall back to abstracts. News headlines and links are discovery records only; article bodies are not fetched or classified. Bluesky results are a platform-specific search sample, not a representative public-opinion poll. Survey registries and the Mac engine's complete source coverage are not yet included."
