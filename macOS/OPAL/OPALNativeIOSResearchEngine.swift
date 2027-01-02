@@ -632,10 +632,10 @@ final class OPALNativeIOSResearchEngine {
             "discussion_batch_errors": discussionOutcome.errors
         ]
         let sourceOpinionReview: [String: Any] = [
-            "note": "The on-device model attempted to review up to \(reviewLimit) scholarly source passages and up to \(discussionReviewLimit) public Bluesky posts. Scholarly evidence is included only when its exact quotation matches the retrieved passage; public-discussion opinions are included only when their exact quotation matches the post. Failed or unreviewed sources are not counted as having no opinions."
+            "note": "The on-device model attempted to review up to \(reviewLimit) scholarly source passages and up to \(discussionReviewLimit) public Bluesky posts. Scholarly evidence and public-discussion opinions are included only when their exact quotations match retrieved source text. Explicit no-opinion classifications are counted separately; failed or unreviewed sources are not counted as having no opinions."
         ]
         let discussionCounts = Dictionary(grouping: verifiedDiscussionOpinions, by: \.stance)
-        let discussionTotal = verifiedDiscussionReviews.count
+        let discussionTotal = verifiedDiscussionOpinions.count
         let discussionDistribution: [[String: Any]] = discussionCounts.keys.sorted().map { stance in
             let count = discussionCounts[stance]?.count ?? 0
             return [
