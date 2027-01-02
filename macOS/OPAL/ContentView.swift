@@ -419,22 +419,8 @@ struct ContentView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 28) {
-            HStack(spacing: 10) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10)
-                        .fill(accent)
-                        .frame(width: 34, height: 34)
-                    Image(systemName: "circle.hexagongrid.fill")
-                        .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(.white)
-                }
-                Text("opal")
-                    .font(.system(size: 22, weight: .semibold, design: .rounded))
-                Text(".")
-                    .font(.system(size: 22, weight: .semibold, design: .rounded))
-                    .foregroundStyle(accent)
-                    .padding(.leading, -10)
-            }
+            Text("OPAL")
+                .font(.system(size: 22, weight: .semibold, design: .rounded))
 
             VStack(alignment: .leading, spacing: 8) {
                 sidebarItem("Research", icon: "magnifyingglass", selected: true)

@@ -1,15 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Scheme LastUpgradeVersion="1640" version="1.7">
    <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">
-      <PreActions>
-         <ExecutionAction ActionType="Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction">
-            <ActionContent title="Generate OPAL app icon" scriptText="/usr/bin/env -u SDKROOT -u PLATFORM_NAME -u EFFECTIVE_PLATFORM_NAME -u SWIFT_EXEC -u SWIFT_TARGET_TRIPLE /usr/bin/swift &quot;$PROJECT_DIR/OPAL/GenerateAppIcon.swift&quot; &quot;$PROJECT_DIR/OPAL/Assets.xcassets/AppIcon.appiconset/OPAL.png&quot;">
-               <EnvironmentBuildable>
-                  <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="A1000000000000000000001C" BuildableName="OPAL iOS.app" BlueprintName="OPAL iOS" ReferencedContainer="container:OPAL.xcodeproj"/>
-               </EnvironmentBuildable>
-            </ActionContent>
-         </ExecutionAction>
-      </PreActions>
+tions>
       <BuildActionEntries>
          <BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">
             <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="A1000000000000000000001C" BuildableName="OPAL iOS.app" BlueprintName="OPAL iOS" ReferencedContainer="container:OPAL.xcodeproj"/>
