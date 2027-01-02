@@ -562,10 +562,17 @@ final class OPALNativeIOSResearchEngine {
         let metadata: [String: Any] = [
             "coverage_note": "Independent iOS engine: Crossref and OpenAlex scholarly metadata and abstracts, with bounded first-pages text extraction from selected OpenAlex-marked open-access PDFs; GDELT news article metadata; and public Bluesky posts. PDF retrieval is best-effort and capped by file size, pages, and extracted characters; unavailable PDFs fall back to abstracts. News headlines and links are discovery records only; article bodies are not fetched or classified. Bluesky results are a platform-specific search sample, not a representative public-opinion poll. Survey registries and the Mac engine's complete source coverage are not yet included."
         ]
+        let discussionReviewLimit = min(validBlueskyPosts.count, 30)
+        let discussionAttemptedBatches = (discussionReviewLimit + 4) / 5
+        let scholarlyReviewComplete = reviewArray.isEmpty
+            || (failedReviewBatches == 0 && reviews.count == reviewArray.count)
+        let discussionReviewComplete = discussionReviewLimit == 0
+            || discussionReviews.count == discussionReviewLimit
+        let aiProcessingStatus = scholarlyReviewComplete && discussionReviewComplete
+            ? "completed"
+            : (reviews.isEmpty && discussionReviews.isEmpty ? "incomplete" : "partial")
         let aiProcessing: [String: Any] = [
-            "status": !reviewArray.isEmpty && failedReviewBatches == 0 && reviews.count == reviewArray.count
-                ? "completed"
-                : (reviews.isEmpty ? "incomplete" : "partial"),
+            "status": aiProcessingStatus,
             "provider": provider.identifier,
             "attempted_batches": groups.count,
             "successful_batches": successfulReviewBatches,
@@ -575,11 +582,13 @@ final class OPALNativeIOSResearchEngine {
             "missing_review_results": max(reviewArray.count - reviews.count, 0),
             "verified_sources": verifiedReviews.count,
             "reviewed_abstracts": reviews.count,
+            "discussion_posts_submitted": discussionReviewLimit,
+            "discussion_attempted_batches": discussionAttemptedBatches,
             "discussion_posts_reviewed": discussionReviews.count,
             "discussion_opinions_verified": verifiedDiscussionReviews.count
         ]
         let sourceOpinionReview: [String: Any] = [
-            "note": "The on-device model attempted to review up to \(reviewLimit) source passages in batches: retrieved open-access PDF text where available, otherwise indexed abstracts. \(successfulReviewBatches) batches succeeded and \(failedReviewBatches) failed. PDF retrieval is bounded and best-effort. Extracted findings and opinions are included only when their exact evidence quote can be matched against the retrieved passage. Unreviewed sources are not counted as having no opinions."
+            "note": "The on-device model attempted to review up to \(reviewLimit) scholarly source passages and up to \(discussionReviewLimit) public Bluesky posts. Scholarly evidence is included only when its exact quotation matches the retrieved passage; public-discussion opinions are included only when their exact quotation matches the post. Failed or unreviewed sources are not counted as having no opinions."
         ]
         let discussionCounts = Dictionary(grouping: verifiedDiscussionReviews, by: \.stance)
         let discussionTotal = verifiedDiscussionReviews.count
