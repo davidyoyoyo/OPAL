@@ -427,8 +427,8 @@ final class OPALNativeIOSResearchEngine {
                 "title": "Bluesky public post",
                 "url": url,
                 "source_type": "public_discussion",
-                "topic_relevance": modelReview == nil ? "not_reviewed" : (verifiedReview == nil ? "no_explicit_opinion" : "relevant"),
-                "opinion_status": modelReview == nil ? "not_reviewed" : (verifiedReview == nil ? "no_explicit_opinion_found" : "opinion_found"),
+                "topic_relevance": modelReview == nil ? "not_reviewed" : (verifiedReview == nil ? "not_verified" : "relevant"),
+                "opinion_status": modelReview == nil ? "not_reviewed" : (verifiedReview != nil ? "opinion_found" : (modelReview.stance == "no_opinion" && modelReview.exactEvidenceQuote == nil ? "no_opinion_found_in_reviewed_post" : "unverified_model_classification")),
                 "abstract": "",
                 "reviewed_text_excerpt": String(text.prefix(1_800)),
                 "reviewed_text_type": "public_post",
@@ -537,6 +537,7 @@ final class OPALNativeIOSResearchEngine {
         }
 
         let evidenceTypes = verifiedReviews.map { $0.evidenceType }
+            + verifiedDiscussionReviews.map { _ in "public_discussion_opinion" }
         let groupedEvidenceTypes: [String: [String]] = Dictionary(
             grouping: evidenceTypes,
             by: { evidenceType in evidenceType }
@@ -553,10 +554,10 @@ final class OPALNativeIOSResearchEngine {
             "sources_reviewed": reviews.count + discussionReviews.count,
             "full_text_sources": studies.filter { $0.fullText != nil }.count,
             "abstract_only_sources": studies.filter { $0.fullText == nil && $0.abstract != nil }.count,
-            "topic_relevant_sources": reviews.filter { !["irrelevant", "unclear"].contains($0.evidenceType) }.count,
+            "topic_relevant_sources": reviews.filter { !["irrelevant", "unclear"].contains($0.evidenceType) }.count + verifiedDiscussionReviews.count,
             "uncertain_relevance_sources": reviews.filter { $0.evidenceType == "unclear" }.count,
-            "sources_with_opinions": Set(opinions.map(\.id)).count,
-            "opinion_statements": opinions.count
+            "sources_with_opinions": Set(opinions.map(\.id)).union(verifiedDiscussionReviews.map(\.id)).count,
+            "opinion_statements": opinions.count + verifiedDiscussionReviews.count
         ]
         let metadata: [String: Any] = [
             "coverage_note": "Independent iOS engine: Crossref and OpenAlex scholarly metadata and abstracts, with bounded first-pages text extraction from selected OpenAlex-marked open-access PDFs; GDELT news article metadata; and public Bluesky posts. PDF retrieval is best-effort and capped by file size, pages, and extracted characters; unavailable PDFs fall back to abstracts. News headlines and links are discovery records only; article bodies are not fetched or classified. Bluesky results are a platform-specific search sample, not a representative public-opinion poll. Survey registries and the Mac engine's complete source coverage are not yet included."
@@ -573,7 +574,9 @@ final class OPALNativeIOSResearchEngine {
             "reviewed_sources": reviews.count,
             "missing_review_results": max(reviewArray.count - reviews.count, 0),
             "verified_sources": verifiedReviews.count,
-            "reviewed_abstracts": reviews.count
+            "reviewed_abstracts": reviews.count,
+            "discussion_posts_reviewed": discussionReviews.count,
+            "discussion_opinions_verified": verifiedDiscussionReviews.count
         ]
         let sourceOpinionReview: [String: Any] = [
             "note": "The on-device model attempted to review up to \(reviewLimit) source passages in batches: retrieved open-access PDF text where available, otherwise indexed abstracts. \(successfulReviewBatches) batches succeeded and \(failedReviewBatches) failed. PDF retrieval is bounded and best-effort. Extracted findings and opinions are included only when their exact evidence quote can be matched against the retrieved passage. Unreviewed sources are not counted as having no opinions."
