@@ -587,7 +587,7 @@ final class OPALNativeIOSResearchEngine {
             }.count,
             "full_text_sources": studies.filter { $0.fullText != nil }.count,
             "abstract_only_sources": studies.filter { $0.fullText == nil && $0.abstract != nil }.count,
-            "topic_relevant_sources": reviews.filter { !["irrelevant", "unclear"].contains($0.evidenceType) }.count + verifiedDiscussionReviews.count,
+            "topic_relevant_sources": reviews.filter { !["irrelevant", "unclear"].contains($0.evidenceType) }.count + verifiedDiscussionOpinions.count,
             "uncertain_relevance_sources": reviews.filter { $0.evidenceType == "unclear" }.count,
             "sources_with_opinions": Set(opinions.map(\.id)).union(verifiedDiscussionOpinions.map(\.id)).count,
             "opinion_statements": opinions.count + verifiedDiscussionOpinions.count,
@@ -634,7 +634,7 @@ final class OPALNativeIOSResearchEngine {
         let sourceOpinionReview: [String: Any] = [
             "note": "The on-device model attempted to review up to \(reviewLimit) scholarly source passages and up to \(discussionReviewLimit) public Bluesky posts. Scholarly evidence is included only when its exact quotation matches the retrieved passage; public-discussion opinions are included only when their exact quotation matches the post. Failed or unreviewed sources are not counted as having no opinions."
         ]
-        let discussionCounts = Dictionary(grouping: verifiedDiscussionReviews, by: \.stance)
+        let discussionCounts = Dictionary(grouping: verifiedDiscussionOpinions, by: \.stance)
         let discussionTotal = verifiedDiscussionReviews.count
         let discussionDistribution: [[String: Any]] = discussionCounts.keys.sorted().map { stance in
             let count = discussionCounts[stance]?.count ?? 0
