@@ -417,7 +417,9 @@ final class OPALNativeIOSResearchEngine {
             ]
         })
         sourceRows.append(contentsOf: validBlueskyPosts.map { post in
-            let review = verifiedDiscussionByID[post.uri ?? ""]
+            let postID = post.uri ?? ""
+            let modelReview = discussionReviews.first(where: { $0.id == postID })
+            let verifiedReview = verifiedDiscussionByID[postID]
             let text = post.record?.text ?? ""
             let url = Self.blueskyWebURL(for: post)
             return [
@@ -425,8 +427,8 @@ final class OPALNativeIOSResearchEngine {
                 "title": "Bluesky public post",
                 "url": url,
                 "source_type": "public_discussion",
-                "topic_relevance": review == nil ? "not_reviewed_or_no_explicit_opinion" : "relevant",
-                "opinion_status": review == nil ? "no_verified_opinion_quote" : "opinion_found",
+                "topic_relevance": modelReview == nil ? "not_reviewed" : (verifiedReview == nil ? "no_explicit_opinion" : "relevant"),
+                "opinion_status": modelReview == nil ? "not_reviewed" : (verifiedReview == nil ? "no_explicit_opinion_found" : "opinion_found"),
                 "abstract": "",
                 "reviewed_text_excerpt": String(text.prefix(1_800)),
                 "reviewed_text_type": "public_post",
@@ -511,10 +513,13 @@ final class OPALNativeIOSResearchEngine {
         if validNews.isEmpty {
             sourceFailures.append(["source": "GDELT news", "error": "No news articles were returned for this query and time window, or the service was unavailable."])
         }
+        if validBlueskyPosts.isEmpty {
+            sourceFailures.append(["source": "Bluesky", "error": "No public posts were returned for this query, or the service was unavailable."])
+        }
 
         let discussionMessage = validBlueskyPosts.isEmpty
             ? "Bluesky returned no public posts for this query, or the service was unavailable."
-            : "(verifiedDiscussionReviews.count) explicit opinion excerpts were verified from (validBlueskyPosts.count) retrieved public Bluesky posts. This is a platform-specific search sample, not a representative poll of the public."
+            : "\(verifiedDiscussionReviews.count) explicit opinion excerpts were verified from \(validBlueskyPosts.count) retrieved public Bluesky posts. This is a platform-specific search sample, not a representative poll of the public."
         let surveyMessage = surveyRows.isEmpty
             ? "No explicit survey results were identified in the reviewed source passages. This does not mean no surveys exist."
             : "Survey-like results were extracted from reviewed source passages; original methods and denominators still require verification."
@@ -667,7 +672,7 @@ final class OPALNativeIOSResearchEngine {
             do {
                 let raw = try await provider.generate(
                     systemPrompt: system,
-                    userPrompt: "Research question: (question)\nClassify these public posts:\n(String(decoding: input, as: UTF8.self))"
+                    userPrompt: "Research question: \(question)\nClassify these public posts:\n\(String(decoding: input, as: UTF8.self))"
                 )
                 let decoded = try Self.decodeJSON(DiscussionReviewBatch.self, from: raw)
                 reviews.append(contentsOf: decoded.reviews)
@@ -676,7 +681,7 @@ final class OPALNativeIOSResearchEngine {
             }
         }
 
-        let expectedIDs = Set(records.map(\.0))
+        let expectedIDs = Set(records.map { $0.0 })
         var seen = Set<String>()
         return reviews.filter { review in
             expectedIDs.contains(review.id)
@@ -690,7 +695,7 @@ final class OPALNativeIOSResearchEngine {
               let uri = post.uri,
               let recordKey = uri.split(separator: "/").last,
               !handle.isEmpty else { return "" }
-        return "https://bsky.app/profile/(handle)/post/(recordKey)"
+        return "https://bsky.app/profile/\(handle)/post/\(recordKey)"
     }
 
     private func makeSynthesis(
