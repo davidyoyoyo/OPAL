@@ -128,6 +128,13 @@ final class OPALNativeIOSResearchEngine {
         let reviews: [DiscussionReview]
     }
 
+    private struct DiscussionReviewOutcome {
+        let reviews: [DiscussionReview]
+        let attemptedBatches: Int
+        let failedBatches: Int
+        let errors: [String]
+    }
+
     private struct OpenAlexEnvelope: Decodable {
         struct Work: Decodable {
             struct Authorship: Decodable {
@@ -258,6 +265,7 @@ final class OPALNativeIOSResearchEngine {
         var reviews: [EvidenceReview] = []
         var successfulReviewBatches = 0
         var failedReviewBatches = 0
+        var reviewBatchErrors: [String] = []
         let groups: [Int] = Array(stride(from: 0, to: reviewable.count, by: 2))
         let reviewArray = Array(reviewable)
 
@@ -286,6 +294,7 @@ final class OPALNativeIOSResearchEngine {
                 // Preserve the retrieved sources and continue. A failed AI batch
                 // is recorded as incomplete coverage, never as a negative opinion.
                 failedReviewBatches += 1
+                reviewBatchErrors.append(String(error.localizedDescription.prefix(240)))
                 continue
             }
         }
@@ -328,11 +337,12 @@ final class OPALNativeIOSResearchEngine {
             verifiedReviews.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
-        let discussionReviews = await Self.reviewDiscussions(
+        let discussionOutcome = await Self.reviewDiscussions(
             posts: validBlueskyPosts,
             question: cleanedQuestion,
             provider: provider
         )
+        let discussionReviews = discussionOutcome.reviews
         let verifiedDiscussionReviews = discussionReviews.filter { review in
             guard let quote = review.exactEvidenceQuote,
                   !quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -563,7 +573,7 @@ final class OPALNativeIOSResearchEngine {
             "coverage_note": "Independent iOS engine: Crossref and OpenAlex scholarly metadata and abstracts, with bounded first-pages text extraction from selected OpenAlex-marked open-access PDFs; GDELT news article metadata; and public Bluesky posts. PDF retrieval is best-effort and capped by file size, pages, and extracted characters; unavailable PDFs fall back to abstracts. News headlines and links are discovery records only; article bodies are not fetched or classified. Bluesky results are a platform-specific search sample, not a representative public-opinion poll. Survey registries and the Mac engine's complete source coverage are not yet included."
         ]
         let discussionReviewLimit = min(validBlueskyPosts.count, 80)
-        let discussionAttemptedBatches = (discussionReviewLimit + 4) / 5
+        let discussionAttemptedBatches = discussionOutcome.attemptedBatches
         let scholarlyReviewComplete = reviewArray.isEmpty
             || (failedReviewBatches == 0 && reviews.count == reviewArray.count)
         let discussionReviewComplete = discussionReviewLimit == 0
@@ -586,7 +596,10 @@ final class OPALNativeIOSResearchEngine {
             "discussion_review_batch_size": 5,
             "discussion_attempted_batches": discussionAttemptedBatches,
             "discussion_posts_reviewed": discussionReviews.count,
-            "discussion_opinions_verified": verifiedDiscussionReviews.count
+            "discussion_opinions_verified": verifiedDiscussionReviews.count,
+            "discussion_failed_batches": discussionOutcome.failedBatches,
+            "scholarly_batch_errors": reviewBatchErrors,
+            "discussion_batch_errors": discussionOutcome.errors
         ]
         let sourceOpinionReview: [String: Any] = [
             "note": "The on-device model attempted to review up to \(reviewLimit) scholarly source passages and up to \(discussionReviewLimit) public Bluesky posts. Scholarly evidence is included only when its exact quotation matches the retrieved passage; public-discussion opinions are included only when their exact quotation matches the post. Failed or unreviewed sources are not counted as having no opinions."
@@ -664,7 +677,7 @@ final class OPALNativeIOSResearchEngine {
         posts: [BlueskyEnvelope.Post],
         question: String,
         provider: any OPALAIProvider
-    ) async -> [DiscussionReview] {
+    ) async -> DiscussionReviewOutcome {
         let reviewable = posts.compactMap { post -> (String, String)? in
             guard let id = post.uri,
                   let text = post.record?.text?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -672,9 +685,14 @@ final class OPALNativeIOSResearchEngine {
             return (id, String(text.prefix(1_200)))
         }.prefix(80)
         let records = Array(reviewable)
-        guard !records.isEmpty else { return [] }
+        let attemptedBatches = (records.count + 4) / 5
+        guard !records.isEmpty else {
+            return DiscussionReviewOutcome(reviews: [], attemptedBatches: 0, failedBatches: 0, errors: [])
+        }
 
         var reviews: [DiscussionReview] = []
+        var failedBatches = 0
+        var errors: [String] = []
         for start in stride(from: 0, to: records.count, by: 5) {
             let batch = records[start..<min(start + 5, records.count)]
             let inputRows = batch.map { ["id": $0.0, "post_text": $0.1] }
@@ -690,17 +708,25 @@ final class OPALNativeIOSResearchEngine {
                 let decoded = try Self.decodeJSON(DiscussionReviewBatch.self, from: raw)
                 reviews.append(contentsOf: decoded.reviews)
             } catch {
+                failedBatches += 1
+                errors.append(String(error.localizedDescription.prefix(240)))
                 continue
             }
         }
 
         let expectedIDs = Set(records.map { $0.0 })
         var seen = Set<String>()
-        return reviews.filter { review in
+        let validReviews = reviews.filter { review in
             expectedIDs.contains(review.id)
                 && seen.insert(review.id).inserted
                 && ["support", "oppose", "neutral", "mixed", "undecided", "no_opinion"].contains(review.stance)
         }
+        return DiscussionReviewOutcome(
+            reviews: validReviews,
+            attemptedBatches: attemptedBatches,
+            failedBatches: failedBatches,
+            errors: errors
+        )
     }
 
     private static func blueskyWebURL(for post: BlueskyEnvelope.Post) -> String {
