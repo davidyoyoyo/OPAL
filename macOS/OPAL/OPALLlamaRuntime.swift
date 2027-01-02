@@ -145,9 +145,14 @@ actor OPALLlamaRuntime {
         }
 
         let promptTokens = Array(tokens.prefix(Int(tokenCount)))
-        guard promptTokens.count < contextTokenLimit else {
+        let availableOutputTokens = contextTokenLimit - promptTokens.count - 1
+        guard availableOutputTokens >= 64 else {
             throw OPALLlamaRuntimeError.promptTooLong
         }
+        // llama.cpp's context includes both prompt and generated tokens.
+        // Never let a nominal 1,200-token output budget overrun a nearly-full
+        // 4,096-token context and turn a valid review into a decode failure.
+        let outputTokenLimit = min(Int(maximumOutputTokens), availableOutputTokens)
 
         var batch = llama_batch_init(Int32(promptTokens.count + 1), 0, 1)
         defer { llama_batch_free(batch) }
@@ -183,7 +188,7 @@ actor OPALLlamaRuntime {
         var generatedBytes: [UInt8] = []
         var currentPosition = batch.n_tokens
 
-        for _ in 0..<max(1, maximumOutputTokens) {
+        for _ in 0..<outputTokenLimit {
             let nextToken = llama_sampler_sample(sampler, context, -1)
             if llama_vocab_is_eog(vocabulary, nextToken) { break }
             llama_sampler_accept(sampler, nextToken)
@@ -214,6 +219,7 @@ actor OPALLlamaRuntime {
                 }
             }
 
+            guard currentPosition < contextTokenLimit else { break }
             batch.n_tokens = 1
             batch.token[0] = nextToken
             batch.pos[0] = currentPosition
