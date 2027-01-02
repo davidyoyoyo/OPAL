@@ -337,6 +337,16 @@ final class OPALNativeIOSResearchEngine {
             verifiedReviews.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
+        // A no-opinion classification does not have a quotation to verify.
+        // Count it only when the model returned a valid result for a source
+        // that was actually submitted for review. Evidence-bearing claims
+        // continue to require an exact source-matched quotation above.
+        let scholarlyNoOpinionReviews = reviews.filter { review in
+            review.stance == "no_opinion"
+                || review.stance == "not_applicable"
+                || review.evidenceType == "contextual_information"
+                || review.evidenceType == "irrelevant"
+        }
         let discussionOutcome = await Self.reviewDiscussions(
             posts: validBlueskyPosts,
             question: cleanedQuestion,
@@ -583,12 +593,7 @@ final class OPALNativeIOSResearchEngine {
         let reportCounts: [String: Any] = [
             "sources_discovered": studies.count + validNews.count + validBlueskyPosts.count,
             "sources_reviewed": reviews.count + discussionReviews.count,
-            "scholarly_sources_reviewed_without_opinion": reviews.filter {
-                $0.stance == "no_opinion"
-                    || $0.stance == "not_applicable"
-                    || $0.evidenceType == "contextual_information"
-                    || $0.evidenceType == "irrelevant"
-            }.count,
+            "scholarly_sources_reviewed_without_opinion": scholarlyNoOpinionReviews.count,
             "full_text_sources": studies.filter { $0.fullText != nil }.count,
             "abstract_only_sources": studies.filter { $0.fullText == nil && $0.abstract != nil }.count,
             "topic_relevant_sources": reviews.filter { !["irrelevant", "unclear"].contains($0.evidenceType) }.count + verifiedDiscussionOpinions.count,
