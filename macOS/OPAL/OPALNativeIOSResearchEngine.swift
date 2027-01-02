@@ -343,16 +343,28 @@ final class OPALNativeIOSResearchEngine {
             provider: provider
         )
         let discussionReviews = discussionOutcome.reviews
+        // A no-opinion classification is valid without a quote: the model is
+        // explicitly saying the post contains no stance to quote. Opinion
+        // classifications, by contrast, must still be backed by an exact
+        // contiguous quote from the original post text.
         let verifiedDiscussionReviews = discussionReviews.filter { review in
-            guard let quote = review.exactEvidenceQuote,
-                  !quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  let post = validBlueskyPosts.first(where: { $0.uri == review.id }),
+            guard let post = validBlueskyPosts.first(where: { $0.uri == review.id }),
                   let sourceText = post.record?.text else {
+                return false
+            }
+            if review.stance == "no_opinion" {
+                return review.exactEvidenceQuote == nil
+                    || review.exactEvidenceQuote?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true
+            }
+            guard let quote = review.exactEvidenceQuote,
+                  !quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 return false
             }
             return sourceText.range(of: quote, options: [.caseInsensitive]) != nil
                 && ["support", "oppose", "neutral", "mixed", "undecided"].contains(review.stance)
         }
+        let verifiedDiscussionOpinions = verifiedDiscussionReviews.filter { $0.stance != "no_opinion" }
+        let verifiedDiscussionNoOpinion = verifiedDiscussionReviews.filter { $0.stance == "no_opinion" }
         let verifiedDiscussionByID = Dictionary(
             verifiedDiscussionReviews.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
@@ -577,10 +589,11 @@ final class OPALNativeIOSResearchEngine {
             "abstract_only_sources": studies.filter { $0.fullText == nil && $0.abstract != nil }.count,
             "topic_relevant_sources": reviews.filter { !["irrelevant", "unclear"].contains($0.evidenceType) }.count + verifiedDiscussionReviews.count,
             "uncertain_relevance_sources": reviews.filter { $0.evidenceType == "unclear" }.count,
-            "sources_with_opinions": Set(opinions.map(\.id)).union(verifiedDiscussionReviews.map(\.id)).count,
-            "opinion_statements": opinions.count + verifiedDiscussionReviews.count,
+            "sources_with_opinions": Set(opinions.map(\.id)).union(verifiedDiscussionOpinions.map(\.id)).count,
+            "opinion_statements": opinions.count + verifiedDiscussionOpinions.count,
             "public_discussion_posts_reviewed": discussionReviews.count,
-            "public_discussion_opinions": verifiedDiscussionReviews.count
+            "public_discussion_opinions": verifiedDiscussionOpinions.count,
+            "public_discussion_posts_without_opinion": verifiedDiscussionNoOpinion.count
         ]
         let metadata: [String: Any] = [
             "coverage_note": "Independent iOS engine: Crossref and OpenAlex scholarly metadata and abstracts, with bounded first-pages text extraction from selected OpenAlex-marked open-access PDFs; GDELT news article metadata; and public Bluesky posts. PDF retrieval is best-effort and capped by file size, pages, and extracted characters; unavailable PDFs fall back to abstracts. News headlines and links are discovery records only; article bodies are not fetched or classified. Bluesky results are a platform-specific search sample, not a representative public-opinion poll. Survey registries and the Mac engine's complete source coverage are not yet included."
@@ -612,7 +625,8 @@ final class OPALNativeIOSResearchEngine {
             "discussion_review_batch_size": 5,
             "discussion_attempted_batches": discussionAttemptedBatches,
             "discussion_posts_reviewed": discussionReviews.count,
-            "discussion_opinions_verified": verifiedDiscussionReviews.count,
+            "discussion_opinions_verified": verifiedDiscussionOpinions.count,
+            "discussion_posts_without_opinion": verifiedDiscussionNoOpinion.count,
             "discussion_failed_batches": discussionOutcome.failedBatches,
             "scholarly_batch_errors": reviewBatchErrors,
             "discussion_batch_errors": discussionOutcome.errors
