@@ -750,7 +750,7 @@ final class OPALNativeIOSResearchEngine {
             ]
             let sourceItems = reviews.filter {
                 synthesisEligibleTypes.contains($0.evidenceType)
-            }.prefix(12).compactMap { review -> [String: String]? in
+            }.prefix(6).compactMap { review -> [String: String]? in
                 guard let quote = review.exactEvidenceQuote,
                       !quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                       let study = studies.first(where: { $0.id == review.id }) else {
@@ -763,7 +763,7 @@ final class OPALNativeIOSResearchEngine {
                     // Synthesis receives the source's exact, verified wording only.
                     // Model-generated summaries are deliberately excluded so an
                     // unsupported paraphrase cannot become evidence for another claim.
-                    "quote": quote
+                    "quote": String(quote.prefix(1_000))
                 ]
             }
             guard !sourceItems.isEmpty else { return nil }
